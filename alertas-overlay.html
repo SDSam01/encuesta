@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Alertas — SDSam</title>
+<style>
+  html,body{margin:0;padding:0;background:transparent;overflow:hidden;width:1920px;height:1080px;font-family:'Segoe UI',system-ui,sans-serif;}
+  :root{ --yt:#ff2a2a; --tw:#9146ff; --kick:#53fc18; --acc:#FFD000; --ink:#fff; }
+
+  /* ───────── ALERTA NORMAL (chica, columna izquierda) ───────── */
+  #normal{position:absolute;left:60px;bottom:200px;width:560px;pointer-events:none;opacity:0;transform:translateX(-40px);}
+  #normal.show{animation:nIn .45s cubic-bezier(.2,.9,.25,1.2) forwards;}
+  #normal.hide{animation:nOut .4s ease-in forwards;}
+  @keyframes nIn{from{opacity:0;transform:translateX(-40px) scale(.96)}to{opacity:1;transform:translateX(0) scale(1)}}
+  @keyframes nOut{from{opacity:1;transform:translateX(0)}to{opacity:0;transform:translateX(-30px)}}
+  .card{position:relative;background:rgba(8,8,12,.86);border-radius:14px;padding:16px 20px 16px 22px;overflow:hidden;
+        box-shadow:0 10px 40px rgba(0,0,0,.45);}
+  .card::before{content:'';position:absolute;left:0;top:0;bottom:0;width:6px;background:var(--plat,var(--acc));}
+  .card::after{content:'';position:absolute;inset:0;background:linear-gradient(120deg,transparent 30%,rgba(255,255,255,.07) 50%,transparent 70%);
+        transform:translateX(-120%);}
+  #normal.show .card::after{animation:shine 1.1s .25s ease-out forwards;}
+  @keyframes shine{to{transform:translateX(120%)}}
+  .top{display:flex;align-items:baseline;gap:12px;}
+  .plat{font-size:12px;letter-spacing:3px;text-transform:uppercase;color:var(--plat,var(--acc));font-weight:800;}
+  .tipo{font-size:12px;letter-spacing:2px;text-transform:uppercase;color:rgba(255,255,255,.55);}
+  .nombre{font-size:34px;font-weight:900;color:#fff;line-height:1.1;margin-top:4px;letter-spacing:-.5px;
+          white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .monto{font-size:30px;font-weight:900;color:var(--acc);margin-top:2px;font-variant-numeric:tabular-nums;}
+  .monto small{font-size:16px;color:rgba(255,255,255,.6);font-weight:600;margin-left:6px;}
+  .texto{font-size:19px;color:rgba(255,255,255,.92);margin-top:8px;line-height:1.3;max-height:76px;overflow:hidden;}
+  .barra{position:absolute;left:6px;right:0;bottom:0;height:3px;background:var(--plat,var(--acc));transform-origin:left;transform:scaleX(1);}
+  #normal.show .barra{animation:barra var(--dur,7s) linear forwards;}
+  @keyframes barra{to{transform:scaleX(0)}}
+
+  /* partículas de la alerta normal */
+  #pfx{position:absolute;left:0;top:0;width:1920px;height:1080px;pointer-events:none;}
+
+  /* ───────── ALERTA FUERTE: SEÑAL PIRATA ───────── */
+  #pirata{position:absolute;inset:0;display:none;pointer-events:none;}
+  #pirata.on{display:block;}
+  #static{position:absolute;inset:0;width:100%;height:100%;opacity:0;}
+  #pirata.on #static{animation:stIn .9s steps(6) forwards, stOut .6s steps(5) var(--hold,5s) forwards;}
+  @keyframes stIn{0%{opacity:0}20%{opacity:.95}45%{opacity:.5}70%{opacity:.9}100%{opacity:.22}}
+  @keyframes stOut{0%{opacity:.22}30%{opacity:.9}60%{opacity:.4}100%{opacity:0}}
+  #bandas{position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(0,0,0,.35) 0 2px,transparent 2px 5px);mix-blend-mode:multiply;opacity:0;}
+  #pirata.on #bandas{animation:bandas .3s linear infinite, fadeHold calc(var(--hold,5s) + 1.4s) linear forwards;}
+  @keyframes bandas{to{transform:translateY(5px)}}
+  @keyframes fadeHold{0%{opacity:0}8%{opacity:.8}92%{opacity:.8}100%{opacity:0}}
+  #hack{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);text-align:center;width:1500px;opacity:0;padding:40px 0 50px;
+        background:radial-gradient(ellipse at center,rgba(0,0,0,.78) 0%,rgba(0,0,0,.55) 55%,rgba(0,0,0,0) 100%);}
+  #pirata.on #hack{animation:hackIn .5s .55s steps(4) forwards, hackOut .35s calc(var(--hold,5s) + .9s) steps(3) forwards;}
+  @keyframes hackIn{0%{opacity:0;transform:translate(-52%,-50%) skewX(12deg)}50%{opacity:1;transform:translate(-49%,-50%) skewX(-6deg)}100%{opacity:1;transform:translate(-50%,-50%)}}
+  @keyframes hackOut{to{opacity:0;transform:translate(-50%,-50%) scaleY(.02)}}
+  .tag{display:inline-block;font-size:22px;letter-spacing:10px;text-transform:uppercase;color:#000;background:var(--acc);padding:6px 18px;font-weight:900;}
+  .hnombre{font-size:150px;font-weight:900;color:#fff;line-height:1;margin-top:18px;letter-spacing:-4px;position:relative;
+           text-shadow:-4px 0 #0ff,4px 0 #f0f;}
+  #pirata.on .hnombre{animation:rgb .12s steps(2) infinite;}
+  @keyframes rgb{0%{text-shadow:-4px 0 #0ff,4px 0 #f0f}50%{text-shadow:-6px 2px #0ff,6px -2px #f0f;transform:translateX(2px)}100%{text-shadow:-3px -1px #0ff,3px 1px #f0f}}
+  .hmonto{font-size:96px;font-weight:900;color:var(--acc);margin-top:6px;font-variant-numeric:tabular-nums;}
+  .hmonto small{font-size:34px;color:#fff;font-weight:700;margin-left:10px;}
+  .htexto{font-size:40px;color:#fff;margin:22px auto 0;max-width:1300px;line-height:1.25;font-weight:600;}
+  .slice{position:absolute;left:0;width:100%;height:14px;background:rgba(255,255,255,.08);mix-blend-mode:screen;opacity:0;}
+  #pirata.on .slice{animation:slice .7s steps(5) infinite;}
+  @keyframes slice{0%{opacity:0;transform:translateX(0)}20%{opacity:1;transform:translateX(-40px)}40%{opacity:0}60%{opacity:1;transform:translateX(50px)}100%{opacity:0}}
+</style>
+</head>
+<body>
+<canvas id="pfx" width="1920" height="1080"></canvas>
+
+<div id="normal">
+  <div class="card">
+    <div class="top"><span class="plat" id="nPlat">YouTube</span><span class="tipo" id="nTipo">Super Chat</span></div>
+    <div class="nombre" id="nNombre">Usuario</div>
+    <div class="monto" id="nMonto">$100 <small>MXN</small></div>
+    <div class="texto" id="nTexto"></div>
+    <div class="barra"></div>
+  </div>
+</div>
+
+<div id="pirata">
+  <canvas id="static" width="480" height="270"></canvas>
+  <div id="bandas"></div>
+  <div class="slice" style="top:18%"></div><div class="slice" style="top:41%;animation-delay:.2s"></div><div class="slice" style="top:73%;animation-delay:.45s"></div>
+  <div id="hack">
+    <div class="tag" id="hTag">Señal interceptada</div>
+    <div class="hnombre" id="hNombre">USUARIO</div>
+    <div class="hmonto" id="hMonto">$500 <small>MXN</small></div>
+    <div class="htexto" id="hTexto"></div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════
+//  ALERTAS — un solo overlay para YouTube, Twitch y Kick.
+//  Lee localStorage.alert_queue (la escribe chat-reader) y reproduce
+//  una alerta a la vez: normal (chica) o fuerte (señal pirata) según
+//  el monto en pesos. Voz: Fish por el bridge (localhost:3000/tts).
+//  Config en localStorage.alert_config (la escribe alertas-control).
+// ═══════════════════════════════════════════════════════════════
+const TTS_BRIDGE = 'http://localhost:3000/tts';
+const DEF_CONFIG = { activo:true, mute:false, leerMensaje:true, umbralMXN:100, vozId:'', vol:0.9,
+  durNormal:7000, durFuerte:6000, tasas:{ MXN:1, USD:18, EUR:20, ARS:0.018, COP:0.0045, PEN:4.9, CLP:0.019, BRL:3.3, GBP:23, CAD:13 },
+  usdPor100Bits:1, usdPor100Kicks:1, usdPorSub:5 };
+let cfg = leerConfig();
+function leerConfig(){
+  try{ const c = JSON.parse(localStorage.getItem('alert_config')||'{}'); return Object.assign({}, DEF_CONFIG, c, { tasas: Object.assign({}, DEF_CONFIG.tasas, c.tasas||{}) }); }
+  catch(e){ return Object.assign({}, DEF_CONFIG); }
+}
+
+// ── Estado ──
+let reproduciendo = false;
+let played = new Set();
+try{ (JSON.parse(localStorage.getItem('alert_played')||'[]')||[]).forEach(id=>played.add(id)); }catch(e){}
+let clearTs = parseInt(localStorage.getItem('alert_clear_ts')||'0',10)||0;   // "limpiar cola" desde el panel
+let ttsAudio = null;
+
+function guardarPlayed(){ try{ localStorage.setItem('alert_played', JSON.stringify([...played].slice(-300))); }catch(e){} }
+
+// ── Conversión a pesos y nivel ──
+function montoMXN(a){
+  const m = Number(a.monto)||0;
+  if(a.tipo==='bits')   return m/100 * cfg.usdPor100Bits  * cfg.tasas.USD;
+  if(a.tipo==='kicks')  return m/100 * cfg.usdPor100Kicks * cfg.tasas.USD;
+  if(a.tipo==='regalo_subs' || a.tipo==='regalo_miembros') return m * cfg.usdPorSub * cfg.tasas.USD;
+  if(a.tipo==='superchat' || a.tipo==='sticker'){ const t = cfg.tasas[(a.moneda||'').toUpperCase()]; return m * (t||cfg.tasas.USD); }
+  return 0; // miembro, sub, resub, raid: siempre normal
+}
+function esFuerte(a){ return montoMXN(a) >= (Number(cfg.umbralMXN)||100); }
+
+// ── Textos ──
+const PLAT = { yt:{n:'YouTube',c:'var(--yt)'}, twitch:{n:'Twitch',c:'var(--tw)'}, kick:{n:'Kick',c:'var(--kick)'} };
+function fmtMonto(a){
+  const m = Number(a.monto)||0;
+  switch(a.tipo){
+    case 'superchat': case 'sticker': return { big: (m%1?m.toFixed(2):m) + '', small: (a.moneda||'').toUpperCase(), tipo: a.tipo==='sticker'?'Super Sticker':'Super Chat' };
+    case 'bits':   return { big: m+'', small:'bits', tipo:'Bits' };
+    case 'kicks':  return { big: m+'', small:'kicks', tipo:'Kicks' };
+    case 'miembro':return { big:'Nuevo miembro', small:'', tipo:'Membresía' };
+    case 'miembro_meses': return { big: m+' meses', small:'de miembro', tipo:'Membresía' };
+    case 'regalo_miembros': return { big: m+' membresías', small:'regaladas', tipo:'Regalo' };
+    case 'sub':    return { big:'Nueva sub', small:'', tipo:'Suscripción' };
+    case 'resub':  return { big: m+' meses', small:'de sub', tipo:'Resub' };
+    case 'regalo_subs': return { big: m+(m===1?' sub':' subs'), small:'regaladas', tipo:'Regalo' };
+    case 'raid':   return { big: m+' viewers', small:'', tipo:'Raid' };
+    default:       return { big:'', small:'', tipo:a.tipo||'' };
+  }
+}
+function fraseVoz(a){
+  const m = Number(a.monto)||0, n = a.nombre||'alguien';
+  let f;
+  switch(a.tipo){
+    case 'superchat': case 'sticker': f = `${n} donó ${m%1?m.toFixed(2):m} ${monedaHablada(a.moneda)}`; break;
+    case 'bits':   f = `${n} mandó ${m} bits`; break;
+    case 'kicks':  f = `${n} mandó ${m} kicks`; break;
+    case 'miembro':f = `${n} se hizo miembro del canal`; break;
+    case 'miembro_meses': f = `${n} lleva ${m} meses de miembro`; break;
+    case 'regalo_miembros': f = `${n} regaló ${m} membresías`; break;
+    case 'sub':    f = `${n} se suscribió`; break;
+    case 'resub':  f = `${n} se resuscribió, ${m} meses`; break;
+    case 'regalo_subs': f = `${n} regaló ${m} ${m===1?'sub':'subs'}`; break;
+    case 'raid':   f = `${n} llegó con una raid de ${m} personas`; break;
+    default:       f = `${n} apoyó el stream`;
+  }
+  if(cfg.leerMensaje && a.texto && !/^(sub|resub|regalo_subs|regalo_miembros|raid|miembro)$/.test(a.tipo)) f += '. ' + a.texto;
+  return f;
+}
+function monedaHablada(c){ c=(c||'').toUpperCase(); return ({MXN:'pesos',USD:'dólares',EUR:'euros',ARS:'pesos argentinos',COP:'pesos colombianos',PEN:'soles',CLP:'pesos chilenos',BRL:'reales',GBP:'libras',CAD:'dólares canadienses'})[c] || c.toLowerCase(); }
+
+// ── Voz (Fish por el bridge) ──
+let ttsDisponible = null;
+function probarTTS(){
+  fetch('http://localhost:3000/tts-estado',{signal:AbortSignal.timeout(2500)}).then(r=>r.json()).then(d=>{ ttsDisponible=!!d.listo; }).catch(()=>{ ttsDisponible=false; });
+}
+probarTTS(); setInterval(()=>{ if(!ttsDisponible) probarTTS(); }, 15000);
+
+function hablar(texto){
+  return new Promise(res=>{
+    if(cfg.mute || !texto || !ttsDisponible){ res(false); return; }
+    pararVoz();
+    const url = TTS_BRIDGE + '?t=' + encodeURIComponent(texto) + (cfg.vozId ? '&v=' + encodeURIComponent(cfg.vozId) : '');
+    const a = new Audio(url); a.volume = Math.max(0, Math.min(1, Number(cfg.vol)||0.9)); ttsAudio = a;
+    let done=false; const fin=(ok)=>{ if(done) return; done=true; if(ttsAudio===a) ttsAudio=null; res(ok); };
+    a.onended = ()=>fin(true); a.onerror = ()=>fin(false);
+    a.play().catch(()=>fin(false));
+    setTimeout(()=>fin(true), 25000);   // red de seguridad
+  });
+}
+function pararVoz(){ if(ttsAudio){ try{ ttsAudio.pause(); }catch(e){} ttsAudio=null; } }
+
+// ── Sonidos (sintetizados, sin archivos) ──
+let actx=null;
+function ac(){ if(!actx){ try{ actx = new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} } if(actx && actx.state==='suspended') actx.resume().catch(()=>{}); return actx; }
+function sfxNormal(){
+  const c=ac(); if(!c || cfg.mute) return; const t=c.currentTime; const g=c.createGain(); g.gain.value=0.0001; g.connect(c.destination);
+  g.gain.exponentialRampToValueAtTime(0.35*cfg.vol, t+0.02); g.gain.exponentialRampToValueAtTime(0.0001, t+0.9);
+  [523.25,659.25,783.99].forEach((f,i)=>{ const o=c.createOscillator(); o.type='triangle'; o.frequency.value=f; o.connect(g); o.start(t+i*0.08); o.stop(t+0.9); });
+}
+function sfxPirata(){
+  const c=ac(); if(!c || cfg.mute) return; const t=c.currentTime;
+  // estática
+  const n=c.createBufferSource(); const buf=c.createBuffer(1,c.sampleRate*1.2,c.sampleRate); const d=buf.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=(Math.random()*2-1)*0.6; n.buffer=buf;
+  const bp=c.createBiquadFilter(); bp.type='bandpass'; bp.frequency.value=1800; bp.Q.value=0.6;
+  const g=c.createGain(); g.gain.value=0.0001; g.connect(c.destination); n.connect(bp).connect(g);
+  g.gain.exponentialRampToValueAtTime(0.5*cfg.vol, t+0.05); g.gain.exponentialRampToValueAtTime(0.08*cfg.vol, t+0.6); g.gain.exponentialRampToValueAtTime(0.0001, t+1.2);
+  n.start(t); n.stop(t+1.2);
+  // golpe grave
+  const o=c.createOscillator(); o.type='sawtooth'; o.frequency.setValueAtTime(140,t+0.55); o.frequency.exponentialRampToValueAtTime(40,t+1.3);
+  const g2=c.createGain(); g2.gain.value=0.0001; g2.connect(c.destination); o.connect(g2);
+  g2.gain.exponentialRampToValueAtTime(0.6*cfg.vol, t+0.58); g2.gain.exponentialRampToValueAtTime(0.0001, t+1.4); o.start(t+0.55); o.stop(t+1.4);
+}
+
+// ── Partículas (alerta normal) ──
+const pfx = document.getElementById('pfx'), pctx = pfx.getContext('2d');
+let parts=[], pfxRaf=null;
+function pfxBurst(x,y,color,n){
+  for(let i=0;i<n;i++){ const a=Math.random()*Math.PI*2, v=2+Math.random()*7; parts.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-3,life:1,r:2+Math.random()*4,c:color}); }
+  if(!pfxRaf) pfxLoop();
+}
+function pfxLoop(){
+  pctx.clearRect(0,0,1920,1080);
+  for(let i=parts.length-1;i>=0;i--){ const p=parts[i]; p.x+=p.vx; p.y+=p.vy; p.vy+=0.18; p.vx*=0.985; p.life-=0.016; if(p.life<=0){ parts.splice(i,1); continue; }
+    pctx.globalAlpha=Math.max(0,p.life); pctx.fillStyle=p.c; pctx.beginPath(); pctx.arc(p.x,p.y,p.r*p.life,0,Math.PI*2); pctx.fill(); }
+  pctx.globalAlpha=1;
+  if(parts.length) pfxRaf=requestAnimationFrame(pfxLoop); else { pfxRaf=null; pctx.clearRect(0,0,1920,1080); }
+}
+
+// ── Estática de la señal pirata ──
+const st = document.getElementById('static'), sctx = st.getContext('2d');
+let stRaf=null;
+function staticLoop(){
+  const img = sctx.createImageData(480,270); const d=img.data;
+  for(let i=0;i<d.length;i+=4){ const v=(Math.random()*255)|0; d[i]=v; d[i+1]=v; d[i+2]=v; d[i+3]=255; }
+  sctx.putImageData(img,0,0);
+  stRaf = requestAnimationFrame(staticLoop);
+}
+function staticStart(){ if(!stRaf) staticLoop(); }
+function staticStop(){ if(stRaf){ cancelAnimationFrame(stRaf); stRaf=null; } sctx.clearRect(0,0,480,270); }
+
+// ── Mostrar alertas ──
+const $ = id => document.getElementById(id);
+function colorPlat(src){ return (PLAT[src]||PLAT.yt).c; }
+function rgbPlat(src){ return src==='twitch' ? '#9146ff' : src==='kick' ? '#53fc18' : '#ff2a2a'; }
+
+async function mostrarNormal(a){
+  const f = fmtMonto(a); const el = $('normal');
+  el.style.setProperty('--plat', colorPlat(a.src)); el.style.setProperty('--dur', (cfg.durNormal/1000)+'s');
+  $('nPlat').textContent = (PLAT[a.src]||PLAT.yt).n; $('nTipo').textContent = f.tipo;
+  $('nNombre').textContent = a.nombre || 'Alguien'; $('nMonto').innerHTML = f.big + (f.small?` <small>${f.small}</small>`:'');
+  $('nTexto').textContent = (a.texto && !/^(regalo_subs)$/.test(a.tipo)) ? a.texto : ''; $('nTexto').style.display = $('nTexto').textContent ? '' : 'none';
+  el.className='show'; sfxNormal(); pfxBurst(90, 1080-200-60, rgbPlat(a.src), 70);
+  const t0 = Date.now();
+  await hablar(fraseVoz(a));
+  const resta = cfg.durNormal - (Date.now()-t0); if(resta>0) await espera(resta);
+  el.className='hide'; await espera(450); el.className='';
+}
+async function mostrarPirata(a){
+  const f = fmtMonto(a); const el = $('pirata');
+  el.style.setProperty('--hold', (cfg.durFuerte/1000)+'s');
+  $('hNombre').textContent = (a.nombre||'ALGUIEN').toUpperCase(); $('hMonto').innerHTML = f.big + (f.small?` <small>${f.small}</small>`:'');
+  $('hTexto').textContent = a.texto || ''; $('hTag').textContent = 'Señal interceptada · ' + (PLAT[a.src]||PLAT.yt).n;
+  staticStart(); el.classList.add('on'); sfxPirata();
+  const t0 = Date.now();
+  await espera(1100);
+  await hablar(fraseVoz(a));
+  const total = cfg.durFuerte + 2000; const resta = total - (Date.now()-t0); if(resta>0) await espera(resta);
+  el.classList.remove('on'); staticStop();
+}
+const espera = ms => new Promise(r=>setTimeout(r,ms));
+
+// ── Cola ──
+function siguiente(){
+  let q=[]; try{ q=JSON.parse(localStorage.getItem('alert_queue')||'[]'); if(!Array.isArray(q)) q=[]; }catch(e){ q=[]; }
+  for(const a of q){ if(!a||!a.id) continue; if(played.has(a.id)) continue; if((a.ts||0) < clearTs) { played.add(a.id); continue; } return a; }
+  return null;
+}
+async function bucle(){
+  if(reproduciendo) return;
+  cfg = leerConfig();
+  const ct = parseInt(localStorage.getItem('alert_clear_ts')||'0',10)||0; if(ct!==clearTs){ clearTs=ct; }
+  if(!cfg.activo) return;
+  const a = siguiente(); if(!a) return;
+  reproduciendo = true; played.add(a.id); guardarPlayed();
+  try{
+    try{ localStorage.setItem('alert_now', JSON.stringify({ts:Date.now(), id:a.id, nombre:a.nombre, tipo:a.tipo, monto:a.monto, moneda:a.moneda, fuerte:esFuerte(a)})); }catch(e){}
+    if(esFuerte(a)) await mostrarPirata(a); else await mostrarNormal(a);
+    try{ let h=JSON.parse(localStorage.getItem('alert_history')||'[]'); if(!Array.isArray(h)) h=[]; h.unshift({...a, mxn:Math.round(montoMXN(a)), fuerte:esFuerte(a), at:Date.now()}); localStorage.setItem('alert_history', JSON.stringify(h.slice(0,40))); }catch(e){}
+    await espera(600);
+  }catch(e){ console.error('[alertas]', e); }
+  reproduciendo = false;
+}
+setInterval(bucle, 300);
+// Panel: "saltar" la alerta actual
+window.addEventListener('storage', e=>{ if(e.key==='alert_skip' && reproduciendo){ pararVoz(); } });
+</script>
+</body>
+</html>

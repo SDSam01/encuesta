@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="UTF-8"><title>Alertas de donación</title>
+<style>
+body{background:#0d0d12;color:#eee;font-family:system-ui,sans-serif;padding:20px;max-width:960px;margin:0 auto;}
+h1{font-size:18px;color:#FFD000;margin:0 0 4px;}
+.sub{color:#888;font-size:12px;margin-bottom:14px;}
+h2{font-size:13px;color:#aaa;margin:18px 0 8px;letter-spacing:1px;}
+input,select{box-sizing:border-box;padding:8px;border-radius:8px;border:1px solid #333;background:#1a1a22;color:#eee;font-size:13px;}
+.row{display:flex;gap:8px;margin:8px 0;flex-wrap:wrap;align-items:center;}
+button{padding:8px 14px;border-radius:8px;border:1px solid rgba(255,208,0,.4);background:rgba(255,208,0,.12);color:#FFD000;cursor:pointer;font-weight:700;}
+button:hover{background:rgba(255,208,0,.25);}
+button.sec{border-color:#444;background:#1a1a22;color:#bbb;font-weight:400;}
+button.off{border-color:rgba(248,113,113,.5);background:rgba(248,113,113,.12);color:#f87171;}
+button.on{border-color:rgba(74,222,128,.5);background:rgba(74,222,128,.12);color:#4ade80;}
+.box{padding:12px;border-radius:10px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.07);margin-bottom:10px;}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;}
+.grid label{display:flex;flex-direction:column;font-size:11px;color:#888;gap:3px;}
+.pl{display:inline-block;padding:2px 7px;border-radius:5px;font-size:10px;font-weight:800;letter-spacing:1px;text-transform:uppercase;}
+.pl.yt{background:#ff2a2a33;color:#ff6b6b;} .pl.twitch{background:#9146ff33;color:#c4a6ff;} .pl.kick{background:#53fc1833;color:#8dff6a;}
+.it{display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:8px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.07);margin-bottom:4px;font-size:13px;}
+.it.fuerte{border-color:rgba(255,208,0,.5);}
+.it .n{font-weight:700;flex:1;} .it .m{color:#FFD000;font-weight:700;} .it .t{color:#888;font-size:11px;}
+#estado{font-size:12px;color:#888;} .ok{color:#4ade80} .bad{color:#f87171}
+.now{padding:10px;border-radius:8px;background:rgba(255,208,0,.08);border:1px solid rgba(255,208,0,.3);font-size:13px;min-height:18px;}
+</style></head><body>
+<h1>Alertas de donación</h1>
+<div class="sub">Un solo overlay para YouTube, Twitch y Kick: <b>alertas-overlay.html</b> (1920×1080). Se leen todas las donaciones con la voz que elijas aquí. Apaga las alertas de Streamlabs para que no se dupliquen.</div>
+
+<div class="box">
+  <div class="row">
+    <button id="bActivo" onclick="tog('activo')">…</button>
+    <button id="bMute" onclick="tog('mute')">…</button>
+    <button id="bLeer" onclick="tog('leerMensaje')">…</button>
+    <button class="sec" onclick="saltar()">⏭ Saltar la actual</button>
+    <button class="sec" onclick="limpiar()">🗑 Limpiar cola</button>
+    <span id="estado"></span>
+  </div>
+  <div class="now" id="now">Nada sonando.</div>
+</div>
+
+<h2>VOZ DE LAS DONACIONES</h2>
+<div class="box">
+  <div class="row">
+    <select id="voz" style="min-width:380px"><option value="">(aleatoria del bridge)</option></select>
+    <button class="sec" onclick="probarVoz()">▶ Escuchar</button>
+    <span style="color:#888;font-size:12px">Esta voz es solo para donaciones; el 1vs1 sigue con voces aleatorias.</span>
+  </div>
+  <div class="row"><label style="font-size:12px;color:#888">Volumen <input type="range" id="vol" min="0" max="1" step="0.05" style="width:160px;vertical-align:middle" oninput="setNum('vol',this.value)"></label></div>
+</div>
+
+<h2>CUÁNDO ES "SEÑAL PIRATA" (alerta fuerte)</h2>
+<div class="box">
+  <div class="row"><label style="font-size:13px">A partir de <input id="umbral" type="number" style="width:90px" onchange="setNum('umbralMXN',this.value)"> pesos MXN</label>
+    <span style="color:#888;font-size:12px">Abajo de eso: alerta chica. Subs, miembros y raids: siempre chica.</span></div>
+  <div class="grid" id="tasas"></div>
+  <div class="row" style="margin-top:10px">
+    <label style="font-size:12px;color:#888">100 bits = <input id="usdPor100Bits" type="number" step="0.1" style="width:60px" onchange="setNum('usdPor100Bits',this.value)"> USD</label>
+    <label style="font-size:12px;color:#888">100 kicks = <input id="usdPor100Kicks" type="number" step="0.1" style="width:60px" onchange="setNum('usdPor100Kicks',this.value)"> USD</label>
+    <label style="font-size:12px;color:#888">1 sub regalada = <input id="usdPorSub" type="number" step="0.5" style="width:60px" onchange="setNum('usdPorSub',this.value)"> USD</label>
+    <label style="font-size:12px;color:#888">Dura chica <input id="durNormal" type="number" step="500" style="width:70px" onchange="setNum('durNormal',this.value)"> ms</label>
+    <label style="font-size:12px;color:#888">Dura pirata <input id="durFuerte" type="number" step="500" style="width:70px" onchange="setNum('durFuerte',this.value)"> ms</label>
+  </div>
+</div>
+
+<h2>PROBAR (manda una alerta falsa al overlay)</h2>
+<div class="box">
+  <div class="row"><input id="pNombre" value="DannyTester" style="width:160px"> <input id="pTexto" value="Saludos Sam, dale con todo" style="flex:1;min-width:200px"></div>
+  <div class="row">
+    <button onclick="probar('yt','superchat',50,'MXN')">▶ YT Super Chat $50</button>
+    <button onclick="probar('yt','superchat',200,'MXN')">🏴‍☠️ YT Super Chat $200</button>
+    <button onclick="probar('yt','miembro',0)">▶ YT Miembro</button>
+    <button onclick="probar('twitch','bits',100)">▶ Twitch 100 bits</button>
+    <button onclick="probar('twitch','bits',1000)">🏴‍☠️ Twitch 1000 bits</button>
+    <button onclick="probar('twitch','sub',0)">▶ Twitch sub</button>
+    <button onclick="probar('twitch','regalo_subs',5)">🏴‍☠️ Twitch 5 subs regaladas</button>
+    <button onclick="probar('twitch','raid',42)">▶ Twitch raid 42</button>
+    <button onclick="probar('kick','kicks',100)">▶ Kick 100 kicks</button>
+    <button onclick="probar('kick','kicks',800)">🏴‍☠️ Kick 800 kicks</button>
+    <button onclick="probar('kick','sub',0)">▶ Kick sub</button>
+  </div>
+</div>
+
+<h2>EN COLA <span id="qn" style="color:#FFD000"></span></h2>
+<div id="cola" style="color:#888;font-size:13px">Vacía.</div>
+<h2>ÚLTIMAS 40</h2>
+<div id="hist" style="color:#888;font-size:13px">Nada todavía.</div>
+
+<script>
+const B='http://localhost:3000';
+const DEF={ activo:true, mute:false, leerMensaje:true, umbralMXN:100, vozId:'', vol:0.9, durNormal:7000, durFuerte:6000,
+  tasas:{ MXN:1, USD:18, EUR:20, ARS:0.018, COP:0.0045, PEN:4.9, CLP:0.019, BRL:3.3, GBP:23, CAD:13 }, usdPor100Bits:1, usdPor100Kicks:1, usdPorSub:5 };
+let cfg=leer();
+function leer(){ try{ const c=JSON.parse(localStorage.getItem('alert_config')||'{}'); return Object.assign({},DEF,c,{tasas:Object.assign({},DEF.tasas,c.tasas||{})}); }catch(e){ return Object.assign({},DEF); } }
+function guardar(){ localStorage.setItem('alert_config', JSON.stringify(cfg)); pintarCfg(); }
+function tog(k){ cfg[k]=!cfg[k]; guardar(); }
+function setNum(k,v){ cfg[k]=Number(v); guardar(); }
+function setTasa(k,v){ cfg.tasas[k]=Number(v); guardar(); }
+const $=id=>document.getElementById(id);
+
+function pintarCfg(){
+  $('bActivo').textContent = cfg.activo ? '🟢 Alertas ACTIVAS' : '🔴 Alertas APAGADAS'; $('bActivo').className = cfg.activo?'on':'off';
+  $('bMute').textContent = cfg.mute ? '🔇 Sin sonido' : '🔊 Con sonido'; $('bMute').className = cfg.mute?'off':'on';
+  $('bLeer').textContent = cfg.leerMensaje ? '💬 Lee el mensaje' : '💬 Solo nombre y monto'; $('bLeer').className = cfg.leerMensaje?'on':'sec';
+  $('umbral').value=cfg.umbralMXN; $('vol').value=cfg.vol;
+  ['usdPor100Bits','usdPor100Kicks','usdPorSub','durNormal','durFuerte'].forEach(k=>{ $(k).value=cfg[k]; });
+  const T=$('tasas'); T.innerHTML='';
+  Object.keys(cfg.tasas).forEach(m=>{ const l=document.createElement('label'); l.innerHTML=`1 ${m} en pesos <input type="number" step="0.001" value="${cfg.tasas[m]}" onchange="setTasa('${m}',this.value)">`; T.appendChild(l); });
+  if($('voz').value!==cfg.vozId) $('voz').value=cfg.vozId;
+}
+$('voz').addEventListener('change',e=>{ cfg.vozId=e.target.value; guardar(); });
+
+async function cargarVoces(){
+  try{
+    const v=await (await fetch(B+'/tts-voces',{signal:AbortSignal.timeout(2500)})).json();
+    const s=$('voz'); const cur=cfg.vozId; s.innerHTML='<option value="">(aleatoria del bridge)</option>';
+    v.forEach((id,i)=>{ const o=document.createElement('option'); o.value=id; o.textContent=`Voz ${i+1} · ${id.slice(0,8)}…`; s.appendChild(o); });
+    if(cur && !v.includes(cur)){ const o=document.createElement('option'); o.value=cur; o.textContent='Voz actual · '+cur.slice(0,8)+'…'; s.appendChild(o); }
+    s.value=cur; $('estado').innerHTML='<span class="ok">● bridge conectado · '+v.length+' voces</span>';
+  }catch(e){ $('estado').innerHTML='<span class="bad">● bridge apagado: arranca tiktok-bridge.js (la alerta sale igual, sin voz)</span>'; }
+}
+let pa=null;
+function probarVoz(){ if(pa){pa.pause();} const t='Gracias Danny por los cien pesos, se te quiere hermano'; pa=new Audio(B+'/tts?t='+encodeURIComponent(t)+(cfg.vozId?'&v='+encodeURIComponent(cfg.vozId):'')); pa.volume=cfg.vol; pa.play().catch(()=>{}); }
+
+function probar(src,tipo,monto,moneda){
+  let q=[]; try{ q=JSON.parse(localStorage.getItem('alert_queue')||'[]'); if(!Array.isArray(q)) q=[]; }catch(e){ q=[]; }
+  const a={ id:'test_'+Date.now(), ts:Date.now(), src, tipo, nombre:$('pNombre').value||'Tester', monto, moneda:moneda||'', texto:/^(sub|raid|miembro|regalo_subs)$/.test(tipo)?'':$('pTexto').value, test:true };
+  q.push(a); localStorage.setItem('alert_queue', JSON.stringify(q.slice(-60))); localStorage.setItem('alert_last', JSON.stringify(a)); pintarCola();
+}
+function saltar(){ localStorage.setItem('alert_skip', String(Date.now())); }
+function limpiar(){ localStorage.setItem('alert_clear_ts', String(Date.now())); localStorage.setItem('alert_queue','[]'); pintarCola(); }
+
+function fmt(a){ const m=Number(a.monto)||0; switch(a.tipo){ case 'superchat':case 'sticker': return m+' '+(a.moneda||''); case 'bits': return m+' bits'; case 'kicks': return m+' kicks'; case 'miembro': return 'miembro'; case 'miembro_meses': return m+' meses'; case 'regalo_miembros': return m+' membresías'; case 'sub': return 'sub'; case 'resub': return 'resub '+m+'m'; case 'regalo_subs': return m+' subs regaladas'; case 'raid': return 'raid '+m; default: return a.tipo; } }
+function fila(a){ return `<div class="it ${a.fuerte?'fuerte':''}"><span class="pl ${a.src}">${a.src}</span><span class="n">${esc(a.nombre||'')}</span><span class="m">${fmt(a)}</span>${a.fuerte?'<span>🏴‍☠️</span>':''}<span class="t">${a.texto?esc(a.texto).slice(0,60):''}</span></div>`; }
+function esc(s){ return String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])); }
+function pintarCola(){
+  let q=[],pl=[],h=[]; try{ q=JSON.parse(localStorage.getItem('alert_queue')||'[]')||[]; }catch(e){} try{ pl=JSON.parse(localStorage.getItem('alert_played')||'[]')||[]; }catch(e){} try{ h=JSON.parse(localStorage.getItem('alert_history')||'[]')||[]; }catch(e){}
+  const ct=parseInt(localStorage.getItem('alert_clear_ts')||'0',10)||0; const P=new Set(pl);
+  const pend=q.filter(a=>a&&a.id&&!P.has(a.id)&&(a.ts||0)>=ct);
+  $('qn').textContent='('+pend.length+')'; $('cola').innerHTML = pend.length ? pend.map(fila).join('') : 'Vacía.';
+  $('hist').innerHTML = h.length ? h.map(fila).join('') : 'Nada todavía.';
+  let now=null; try{ now=JSON.parse(localStorage.getItem('alert_now')||'null'); }catch(e){}
+  $('now').textContent = (now && Date.now()-now.ts<30000) ? `Sonando: ${now.nombre} · ${fmt(now)} ${now.fuerte?'🏴‍☠️ SEÑAL PIRATA':''}` : 'Nada sonando.';
+}
+pintarCfg(); cargarVoces(); pintarCola();
+setInterval(pintarCola,1000); setInterval(cargarVoces,15000);
+window.addEventListener('storage',e=>{ if(e.key==='alert_config'){ cfg=leer(); pintarCfg(); } });
+</script></body></html>

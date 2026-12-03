@@ -124,6 +124,27 @@ let totalMsg = 0, connected = false;
 let pollTimer = null, reconnectTimer = null, lastPollSuccess = 0;
 let lastMsgPublishedAt = '';
 
+// ══ pushAlerta — donaciones / subs / bits / kicks → cola para alertas-overlay ══
+// Cada alerta: {id, src:'yt'|'twitch'|'kick', tipo, nombre, monto, moneda, texto, ts}
+// tipo: 'superchat' | 'sticker' | 'miembro' | 'miembro_meses' | 'regalo_miembros'
+//       | 'bits' | 'sub' | 'resub' | 'regalo_subs' | 'kicks' | 'raid' | 'desconocido'
+const ALERT_QUEUE_MAX = 60;
+let _alertasVistas = new Set();
+function pushAlerta(a){
+  try{
+    if(!a || !a.id) return;
+    if(_alertasVistas.has(a.id)) return;
+    _alertasVistas.add(a.id); if(_alertasVistas.size>500){ _alertasVistas = new Set([...(_alertasVistas)].slice(-250)); }
+    let q=[]; try{ q=JSON.parse(localStorage.getItem('alert_queue')||'[]'); if(!Array.isArray(q)) q=[]; }catch(e){ q=[]; }
+    if(q.some(x=>x.id===a.id)) return;
+    q.push({ id:a.id, src:a.src, tipo:a.tipo, nombre:String(a.nombre||'').slice(0,40), monto:Number(a.monto)||0,
+             moneda:String(a.moneda||''), texto:String(a.texto||'').slice(0,300), ts:a.ts||Date.now() });
+    while(q.length>ALERT_QUEUE_MAX) q.shift();
+    localStorage.setItem('alert_queue', JSON.stringify(q));
+    localStorage.setItem('alert_last', JSON.stringify({ts:Date.now(), id:a.id}));
+  }catch(e){}
+}
+
 // ══ pushMessage — mensajes individuales (Kick / Twitch) ══
 function pushMessage(userId, username, text, src, isMember) {
   if(!text) return;
@@ -537,6 +558,23 @@ async function pollYouTube() {
       // isMember = solo suscriptores/miembros pagando (isChatSponsor)
       // isChatModerator y isChatOwner NO son miembros pagados
       const isMember = !!(item.authorDetails?.isChatSponsor);
+      // Donaciones / miembros de YouTube → alertas (antes de descartar por texto vacío)
+      try{
+        const tipoYT = item.snippet?.type;
+        if(tipoYT==='superChatEvent' || tipoYT==='superStickerEvent'){
+          const det = tipoYT==='superChatEvent' ? item.snippet.superChatDetails : item.snippet.superStickerDetails;
+          pushAlerta({ id:'yt_'+msgId, src:'yt', tipo: tipoYT==='superChatEvent'?'superchat':'sticker', nombre:name,
+            monto:(Number(det?.amountMicros)||0)/1e6, moneda:det?.currency||'', texto:det?.userComment||'' , ts:Date.now() });
+        } else if(tipoYT==='newSponsorEvent'){
+          pushAlerta({ id:'yt_'+msgId, src:'yt', tipo:'miembro', nombre:name, monto:1, moneda:'MIEMBRO', texto:item.snippet?.newSponsorDetails?.memberLevelName||'', ts:Date.now() });
+        } else if(tipoYT==='memberMilestoneChatEvent'){
+          const mm=item.snippet?.memberMilestoneChatDetails||{};
+          pushAlerta({ id:'yt_'+msgId, src:'yt', tipo:'miembro_meses', nombre:name, monto:Number(mm.memberMonth)||0, moneda:'MESES', texto:mm.userComment||'', ts:Date.now() });
+        } else if(tipoYT==='membershipGiftingEvent'){
+          const g=item.snippet?.membershipGiftingDetails||{};
+          pushAlerta({ id:'yt_'+msgId, src:'yt', tipo:'regalo_miembros', nombre:name, monto:Number(g.giftMembershipsCount)||1, moneda:'MIEMBROS', texto:'', ts:Date.now() });
+        }
+      }catch(e){}
       if(!uid || !text) continue;
       if(isDuplicate(msgId)) continue;   // ← ID único, nunca pierde mensajes del mismo segundo
       batch.push({ userId:uid, username:name, text, src:'yt', isMember:!!isMember, ts:Date.now() });
@@ -632,6 +670,24 @@ function connectKick() {
   kickEstadoDesdeBridge();
 }
 
+// Donaciones/subs de Kick desde el bridge (/eventos?since=)
+let kickEvCursor = parseInt(localStorage.getItem('kick_ev_cursor')||'0',10)||0;
+async function kickEventosDesdeBridge(){
+  if(!connected) return;
+  try{
+    const r = await fetch(TIKTOK_CTRL_URL + '/eventos?since=' + kickEvCursor, { signal: AbortSignal.timeout(2500) });
+    const d = await r.json();
+    // Si el bridge se reinició, su contador vuelve a 0: reiniciamos el cursor
+    if(typeof d.seq==='number' && d.seq < kickEvCursor) kickEvCursor = 0;
+    for(const ev of (d.eventos||[])){
+      if(ev.id > kickEvCursor) kickEvCursor = ev.id;
+      pushAlerta({ id:'kick_'+ev.id+'_'+(ev.ts||''), src:'kick', tipo:ev.tipo, nombre:ev.nombre, monto:ev.monto, moneda:ev.moneda, texto:ev.texto, ts:ev.ts||Date.now() });
+    }
+    localStorage.setItem('kick_ev_cursor', String(kickEvCursor));
+  }catch(e){}
+}
+setInterval(kickEventosDesdeBridge, 3000);
+
 async function kickEstadoDesdeBridge(){
   if(!connected) return;
   try{
@@ -675,11 +731,34 @@ function connectTwitch() {
       const raw = e.data.trim();
       if(raw.startsWith('PING')) { ws.send('PONG :tmi.twitch.tv'); return; }
       if(raw.includes(`JOIN #${TWITCH_CHANNEL}`)) { document.getElementById('dotTwitch').classList.add('on'); saveStatus(connected); return; }
-      if(!raw.includes('PRIVMSG')) return;
       let tags = {};
       if(raw.startsWith('@')) {
         const tagEnd = raw.indexOf(' ');
         raw.slice(1, tagEnd).split(';').forEach(tag => { const eq=tag.indexOf('='); if(eq>-1) tags[tag.slice(0,eq)]=tag.slice(eq+1); });
+      }
+      const untag = (v)=>String(v||'').replace(/\\s/g,' ').replace(/\\:/g,';').replace(/\\\\/g,'\\');
+      // Subs, regalos y raids llegan como USERNOTICE (no PRIVMSG)
+      if(raw.includes(' USERNOTICE ')){
+        try{
+          const mid = tags['msg-id']||''; const quien = untag(tags['display-name']||tags['login']||'Twitch');
+          const texto = (raw.match(/USERNOTICE #\w+ :(.*)$/)||[])[1]||'';
+          const tid = 'tw_'+(tags['id']||(Date.now()+'_'+Math.random()));
+          if(mid==='sub')            pushAlerta({ id:tid, src:'twitch', tipo:'sub',    nombre:quien, monto:1, moneda:'MESES', texto, ts:Date.now() });
+          else if(mid==='resub')     pushAlerta({ id:tid, src:'twitch', tipo:'resub',  nombre:quien, monto:Number(tags['msg-param-cumulative-months'])||1, moneda:'MESES', texto, ts:Date.now() });
+          else if(mid==='subgift' || mid==='anonsubgift') pushAlerta({ id:tid, src:'twitch', tipo:'regalo_subs', nombre: mid==='anonsubgift'?'Anónimo':quien, monto:1, moneda:'SUBS', texto: untag(tags['msg-param-recipient-display-name']||''), ts:Date.now() });
+          else if(mid==='submysterygift') pushAlerta({ id:tid, src:'twitch', tipo:'regalo_subs', nombre:quien, monto:Number(tags['msg-param-mass-gift-count'])||1, moneda:'SUBS', texto:'', ts:Date.now() });
+          else if(mid==='raid')      pushAlerta({ id:tid, src:'twitch', tipo:'raid',   nombre:quien, monto:Number(tags['msg-param-viewerCount'])||0, moneda:'VIEWERS', texto:'', ts:Date.now() });
+        }catch(e){}
+        return;
+      }
+      if(!raw.includes('PRIVMSG')) return;
+      // Bits (cheer) vienen en PRIVMSG con tag bits=
+      if(tags['bits']){
+        try{
+          const quien = untag(tags['display-name']||'Twitch');
+          const texto = ((raw.match(/PRIVMSG #\w+ :(.*)$/)||[])[1]||'').replace(/\b[A-Za-z]+\d+\b/g,'').trim();
+          pushAlerta({ id:'tw_'+(tags['id']||Date.now()), src:'twitch', tipo:'bits', nombre:quien, monto:Number(tags['bits'])||0, moneda:'BITS', texto, ts:Date.now() });
+        }catch(e){}
       }
       const match = raw.match(/:(\w+)!\w+@\w+\.tmi\.twitch\.tv PRIVMSG #\w+ :(.+)$/);
       if(!match) return;
