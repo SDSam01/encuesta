@@ -87,6 +87,7 @@ button.on{border-color:rgba(74,222,128,.5);background:rgba(74,222,128,.12);color
 
 <script>
 const B='http://localhost:3000';
+const NOMBRES={'a6339d4b':'Dewey','70fb1985':'Nagi','e15fe59a':'Rick','e06fee90':'Claudia Sheinbaum','ac1c6efd':'Hinata','0b217421':'Bachira','8fb6fd42':'Mariano Closs','09ec7ce1':'Pomni','a2bc2418':'Mitsuri','5458dad9':'La cobra','ff1438f2':'Duki','82267dea':'Luffy','30ca8b4d':'Lionel Messi','71ceb213':'Voz loquendo de jorge','bf6ec908':'Spreen','5495d14c':'Rubius','16566160':'Cortana','d95a5bb6':'Psicologia oscura','cceb4a19':'Mickey Mouse Latino','d0ec3a41':'Fernando','deb6d90f':'Valentino','95b3b3ac':'Perrito','121aec8c':'Himiko Toga','c2f4dbbe':'Randy el mesmo show','f7732cee':'Levi Ackerman','0abe6b72':'Genya Shinazugawa','7c264cbd':'Voz 27','bba9e1cd':'Voz Femenina','fcceb0f5':'Kinger','2d645b57':'Satoko Hojo','610a5884':'Terror analogico','f64bb7a1':'Doc Tops','0d97038e':'Voz Grave','7f62df51':'Miles Morales','97614f6c':'L','617f2228':'Cartman','211ff667':'Lamine Yamal','e5aa0a92':'Goku','5d4a03fb':'Morty','62795015':'Daniela katseye','0cb93623':'Bob Esponja','ef2153c2':'Mr. Beast Español','ad5d26d9':'Deku','ae77fecc':'Maluma','05bce12c':'Luffy 2','e61b9147':'Faridk','ae74d105':'Jarvis'};
 const DEF={ activo:true, mute:false, leerMensaje:true, umbralMXN:100, vozId:'', vol:0.9, durNormal:7000, durFuerte:6000,
   tasas:{ MXN:1, USD:18, EUR:20, ARS:0.018, COP:0.0045, PEN:4.9, CLP:0.019, BRL:3.3, GBP:23, CAD:13 }, usdPor100Bits:1, usdPor100Kicks:1, usdPorSub:5 };
 let cfg=leer();
@@ -113,8 +114,8 @@ async function cargarVoces(){
   try{
     const v=await (await fetch(B+'/tts-voces',{signal:AbortSignal.timeout(2500)})).json();
     const s=$('voz'); const cur=cfg.vozId; s.innerHTML='<option value="">(aleatoria del bridge)</option>';
-    v.forEach((id,i)=>{ const o=document.createElement('option'); o.value=id; o.textContent=`Voz ${i+1} · ${id.slice(0,8)}…`; s.appendChild(o); });
-    if(cur && !v.includes(cur)){ const o=document.createElement('option'); o.value=cur; o.textContent='Voz actual · '+cur.slice(0,8)+'…'; s.appendChild(o); }
+    v.forEach((id,i)=>{ const o=document.createElement('option'); o.value=id; o.textContent=`${i+1} · ${NOMBRES[id.slice(0,8)]||'Voz '+(i+1)} · ${id.slice(0,6)}`; s.appendChild(o); });
+    if(cur && !v.includes(cur)){ const o=document.createElement('option'); o.value=cur; o.textContent='Voz actual · '+(NOMBRES[cur.slice(0,8)]||cur.slice(0,8)); s.appendChild(o); }
     s.value=cur; $('estado').innerHTML='<span class="ok">● bridge conectado · '+v.length+' voces</span>';
   }catch(e){ $('estado').innerHTML='<span class="bad">● bridge apagado: arranca tiktok-bridge.js (la alerta sale igual, sin voz)</span>'; }
 }
