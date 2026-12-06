@@ -40,7 +40,7 @@
   #pirata.on{display:block;}
   #static{position:absolute;inset:0;width:100%;height:100%;opacity:0;}
   #pirata.on #static{animation:stIn .9s steps(6) forwards, stOut .6s steps(5) var(--hold,5s) forwards;}
-  @keyframes stIn{0%{opacity:0}20%{opacity:.85}45%{opacity:.4}70%{opacity:.7}100%{opacity:.12}}
+  @keyframes stIn{0%{opacity:0}20%{opacity:.6}45%{opacity:.25}70%{opacity:.4}100%{opacity:.08}}
   @keyframes stOut{0%{opacity:.12}30%{opacity:.7}60%{opacity:.3}100%{opacity:0}}
   #bandas{position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(0,0,0,.35) 0 2px,transparent 2px 5px);mix-blend-mode:multiply;opacity:0;}
   #pirata.on #bandas{animation:bandas .3s linear infinite, fadeHold calc(var(--hold,5s) + 1.4s) linear forwards;}
@@ -48,7 +48,7 @@
   @keyframes fadeHold{0%{opacity:0}8%{opacity:.45}92%{opacity:.45}100%{opacity:0}}
   #hack{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);text-align:center;width:1200px;opacity:0;padding:40px 0 50px;
         background:radial-gradient(ellipse at center,rgba(0,0,0,.78) 0%,rgba(0,0,0,.55) 55%,rgba(0,0,0,0) 100%);}
-  #pirata.on #hack{animation:hackIn .5s .55s steps(4) forwards, hackOut .35s calc(var(--hold,5s) + .9s) steps(3) forwards;}
+  #pirata.on #hack{animation:hackIn .5s 1.5s steps(4) forwards, hackOut .35s calc(var(--hold,5s) + .9s) steps(3) forwards;}
   @keyframes hackIn{0%{opacity:0;transform:translate(-52%,-50%) skewX(12deg)}50%{opacity:1;transform:translate(-49%,-50%) skewX(-6deg)}100%{opacity:1;transform:translate(-50%,-50%)}}
   @keyframes hackOut{to{opacity:0;transform:translate(-50%,-50%) scaleY(.02)}}
   .tag{display:inline-block;font-size:16px;letter-spacing:8px;text-transform:uppercase;color:#000;background:var(--acc);padding:6px 18px;font-weight:900;}
@@ -78,6 +78,7 @@
 </div>
 
 <div id="pirata">
+  <video id="vPirata" src="alertas/pirata-vidrio.webm" muted playsinline preload="auto" style="position:absolute;inset:0;width:1920px;height:1080px;display:none;"></video>
   <canvas id="static" width="480" height="270"></canvas>
   <div id="bandas"></div>
   <div class="slice" style="top:18%"></div><div class="slice" style="top:41%;animation-delay:.2s"></div><div class="slice" style="top:73%;animation-delay:.45s"></div>
@@ -258,14 +259,17 @@ async function mostrarPirata(a){
   el.style.setProperty('--hold', (cfg.durFuerte/1000)+'s');
   $('hNombre').textContent = (a.nombre||'ALGUIEN').toUpperCase(); $('hMonto').innerHTML = f.big + (f.small?` <small>${f.small}</small>`:'');
   $('hTexto').textContent = a.texto || ''; $('hTag').textContent = 'Señal interceptada · ' + (PLAT[a.src]||PLAT.yt).n;
-  staticStart(); el.classList.add('on'); sfxPirata();
+  staticStart(); el.classList.add('on'); sfxPirata(); vidrioPlay();
   const t0 = Date.now();
-  await espera(1100);
+  await espera(1900);
   await hablar(fraseVoz(a));
   const total = cfg.durFuerte + 2000; const resta = total - (Date.now()-t0); if(resta>0) await espera(resta);
-  el.classList.remove('on'); staticStop();
+  el.classList.remove('on'); staticStop(); vidrioStop();
 }
 const espera = ms => new Promise(r=>setTimeout(r,ms));
+// Pieza 3D (Blender): vidrio que se rompe; si el video no carga, sigue sin él.
+function vidrioPlay(){ const v=$('vPirata'); if(!v) return; try{ v.style.display='block'; v.currentTime=0; v.onended=()=>{ v.style.display='none'; }; v.play().catch(()=>{ v.style.display='none'; }); }catch(e){} }
+function vidrioStop(){ const v=$('vPirata'); if(!v) return; try{ v.pause(); v.style.display='none'; }catch(e){} }
 
 // ── Cola ──
 function siguiente(){
