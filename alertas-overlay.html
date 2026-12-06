@@ -67,6 +67,7 @@
 <body>
 <canvas id="pfx" width="1920" height="1080"></canvas>
 
+<video id="vNormal" muted playsinline preload="auto" style="position:absolute;inset:0;width:1920px;height:1080px;display:none;pointer-events:none;"></video>
 <div id="normal">
   <div class="card">
     <div class="top"><span class="plat" id="nPlat">YouTube</span><span class="tipo" id="nTipo">Super Chat</span></div>
@@ -248,11 +249,11 @@ async function mostrarNormal(a){
   $('nPlat').textContent = (PLAT[a.src]||PLAT.yt).n; $('nTipo').textContent = f.tipo;
   $('nNombre').textContent = a.nombre || 'Alguien'; $('nMonto').innerHTML = f.big + (f.small?` <small>${f.small}</small>`:'');
   $('nTexto').textContent = (a.texto && !/^(regalo_subs)$/.test(a.tipo)) ? a.texto : ''; $('nTexto').style.display = $('nTexto').textContent ? '' : 'none';
-  el.className='show'; sfxNormal(); pfxBurst(90, 1080-200-40, rgbPlat(a.src), 40);
+  el.className='show'; sfxNormal(); pfxBurst(90, 1080-200-40, rgbPlat(a.src), 40); piezaPlay(a.tipo);
   const t0 = Date.now();
   await hablar(fraseVoz(a));
   const resta = cfg.durNormal - (Date.now()-t0); if(resta>0) await espera(resta);
-  el.className='hide'; await espera(450); el.className='';
+  el.className='hide'; piezaStop(); await espera(450); el.className='';
 }
 async function mostrarPirata(a){
   const f = fmtMonto(a); const el = $('pirata');
@@ -267,6 +268,10 @@ async function mostrarPirata(a){
   el.classList.remove('on'); staticStop(); vidrioStop();
 }
 const espera = ms => new Promise(r=>setTimeout(r,ms));
+// Piezas 3D (Blender) para la alerta chica, por tipo. Si falta el archivo, la alerta sale igual sin pieza.
+const PIEZAS={ bits:'silla', kicks:'silla' };
+function piezaPlay(tipo){ const v=$('vNormal'), n=PIEZAS[tipo]; if(!v||!n) return; try{ v.src='alertas/'+n+'.webm'; v.style.display='block'; v.currentTime=0; v.onerror=()=>{ v.style.display='none'; }; v.play().catch(()=>{ v.style.display='none'; }); }catch(e){} }
+function piezaStop(){ const v=$('vNormal'); if(!v) return; try{ v.pause(); v.style.display='none'; v.removeAttribute('src'); v.load(); }catch(e){} }
 // Pieza 3D (Blender): vidrio que se rompe; si el video no carga, sigue sin él.
 function vidrioPlay(){ const v=$('vPirata'); if(!v) return; try{ v.style.display='block'; v.currentTime=0; v.onended=()=>{ v.style.display='none'; }; v.play().catch(()=>{ v.style.display='none'; }); }catch(e){} }
 function vidrioStop(){ const v=$('vPirata'); if(!v) return; try{ v.pause(); v.style.display='none'; }catch(e){} }
