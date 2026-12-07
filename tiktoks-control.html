@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="UTF-8"><title>TikToks del chat</title>
+<style>
+body{background:#0d0d12;color:#eee;font-family:system-ui,sans-serif;padding:18px;max-width:1000px;margin:0 auto;}
+h1{font-size:18px;color:#FFD000;margin:0 0 4px;}
+.sub{color:#888;font-size:12px;margin-bottom:14px;line-height:1.5;}
+h2{font-size:13px;color:#aaa;margin:18px 0 8px;letter-spacing:1px;}
+button{padding:7px 12px;border-radius:8px;border:1px solid rgba(255,208,0,.4);background:rgba(255,208,0,.12);color:#FFD000;cursor:pointer;font-weight:700;font-size:13px;}
+button:hover{background:rgba(255,208,0,.25);}
+button.sec{border-color:#444;background:#1a1a22;color:#bbb;font-weight:400;}
+button.ok{border-color:rgba(74,222,128,.5);background:rgba(74,222,128,.12);color:#4ade80;}
+button.no{border-color:rgba(248,113,113,.45);background:rgba(248,113,113,.1);color:#f87171;}
+input{padding:7px;border-radius:8px;border:1px solid #333;background:#1a1a22;color:#eee;font-size:13px;}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0;}
+.box{padding:12px;border-radius:10px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.07);margin-bottom:12px;}
+.it{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:10px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.07);margin-bottom:6px;}
+.it.top{border-color:rgba(255,208,0,.45);background:rgba(255,208,0,.06);}
+.it.visto{opacity:.45;}
+.num{width:26px;text-align:center;font-weight:900;color:#555;font-size:15px;}
+.votos{min-width:52px;text-align:center;font-weight:900;color:#FFD000;font-size:15px;}
+.votos small{display:block;font-size:9px;color:#777;font-weight:400;letter-spacing:1px;}
+.quien{flex:1;min-width:0;}
+.quien b{font-size:14px;} .quien div{font-size:11px;color:#888;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.pl{display:inline-block;padding:1px 6px;border-radius:5px;font-size:9px;font-weight:800;letter-spacing:1px;text-transform:uppercase;margin-right:6px;}
+.pl.yt{background:#ff2a2a33;color:#ff6b6b;} .pl.twitch{background:#9146ff33;color:#c4a6ff;}
+.pl.kick{background:#53fc1833;color:#8dff6a;} .pl.tiktok{background:#ffffff22;color:#ddd;}
+a{color:#7fc4ff;text-decoration:none;font-size:11px;}
+#prev{width:325px;height:580px;border:0;border-radius:12px;background:#000;}
+.flex{display:flex;gap:16px;align-items:flex-start;}
+.col{flex:1;min-width:0;}
+.vacio{color:#777;font-size:13px;padding:10px;}
+label.chk{font-size:12px;color:#aaa;display:flex;align-items:center;gap:6px;}
+</style></head><body>
+<h1>TikToks que manda el chat</h1>
+<div class="sub">La gente pega el link de TikTok en el chat (YouTube, Twitch, Kick o TikTok) y cae aquí. Si varios mandan el mismo, suma votos y sube en la lista. <b>Nada sale en pantalla hasta que tú lo abras.</b></div>
+
+<div class="box">
+  <div class="row">
+    <button id="bAct" onclick="tog()">…</button>
+    <label class="chk">Espera entre envíos <input id="espera" type="number" style="width:60px" onchange="setCfg('esperaSegs',this.value)"> seg</label>
+    <label class="chk">Máx. por persona <input id="maxp" type="number" style="width:50px" onchange="setCfg('maxPorPersona',this.value)"></label>
+    <label class="chk">Palabra obligatoria <input id="clave" style="width:120px" placeholder="(ninguna)" onchange="setCfg('soloClave',this.value)"></label>
+    <button class="sec" onclick="limpiarVistos()">Quitar los vistos</button>
+    <button class="sec" onclick="limpiarTodo()">Vaciar todo</button>
+  </div>
+  <div style="font-size:12px;color:#888" id="resumen"></div>
+</div>
+
+<div class="flex">
+  <div class="col">
+    <h2>EN COLA <span id="qn" style="color:#FFD000"></span></h2>
+    <div id="cola"></div>
+    <h2>YA VISTOS</h2>
+    <div id="vistos"></div>
+  </div>
+  <div>
+    <h2>VISTA PREVIA</h2>
+    <iframe id="prev" allow="encrypted-media" referrerpolicy="origin"></iframe>
+    <div class="row"><button id="bAbrir" onclick="abrirActual()">↗ Abrir en el navegador</button></div>
+    <div style="font-size:11px;color:#777;max-width:325px">Los links cortos (vm.tiktok.com) no se pueden previsualizar aquí: ábrelos con el botón.</div>
+  </div>
+</div>
+
+<script>
+const DEF={ activo:true, esperaSegs:90, maxPorPersona:3, soloClave:'' };
+let cfg=leerCfg(), actual=null;
+function leerCfg(){ try{ return Object.assign({},DEF,JSON.parse(localStorage.getItem('tt_config')||'{}')); }catch(e){ return {...DEF}; } }
+function guardarCfg(){ localStorage.setItem('tt_config', JSON.stringify(cfg)); pintarCfg(); }
+function tog(){ cfg.activo=!cfg.activo; guardarCfg(); }
+function setCfg(k,v){ cfg[k]= (k==='soloClave')? String(v).trim() : Number(v); guardarCfg(); }
+const $=id=>document.getElementById(id);
+function pintarCfg(){
+  $('bAct').textContent = cfg.activo? '🟢 Recibiendo TikToks' : '🔴 Apagado';
+  $('bAct').className = cfg.activo? 'ok':'no';
+  $('espera').value=cfg.esperaSegs; $('maxp').value=cfg.maxPorPersona;
+  if(document.activeElement!==$('clave')) $('clave').value=cfg.soloClave||'';
+}
+function leerCola(){ try{ const c=JSON.parse(localStorage.getItem('tt_cola')||'[]'); return Array.isArray(c)?c:[]; }catch(e){ return []; } }
+function guardarCola(c){ localStorage.setItem('tt_cola', JSON.stringify(c)); pintar(); }
+function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m])); }
+function idNumerico(x){ return /^\d{15,}$/.test(x.id) ? x.id : null; }
+
+function fila(x,i,pendiente){
+  const n=idNumerico(x);
+  return `<div class="it ${pendiente&&i===0?'top':''} ${pendiente?'':'visto'}">
+    <div class="num">${pendiente?i+1:''}</div>
+    <div class="votos">${x.votos}<small>VOTOS</small></div>
+    <div class="quien">
+      <b>${esc(x.por)}</b> <span class="pl ${esc(x.src||'yt')}">${esc(x.src||'')}</span>
+      <div>${esc(x.autor||x.url)}</div>
+    </div>
+    <button onclick="ver('${esc(x.id)}')">${n?'👁 Ver':'↗ Abrir'}</button>
+    ${pendiente?`<button class="ok" onclick="marcar('${esc(x.id)}','visto')">✓ Ya reaccioné</button>
+    <button class="no" onclick="marcar('${esc(x.id)}','descartado')">✗</button>`
+    :`<button class="sec" onclick="marcar('${esc(x.id)}','pendiente')">↩ Regresar</button>`}
+  </div>`;
+}
+function pintar(){
+  const c=leerCola();
+  const pend=c.filter(x=>x.estado==='pendiente').sort((a,b)=> b.votos-a.votos || a.ts-b.ts );
+  const otros=c.filter(x=>x.estado!=='pendiente').sort((a,b)=> b.ultimoTs-a.ultimoTs ).slice(0,25);
+  $('qn').textContent='('+pend.length+')';
+  $('cola').innerHTML = pend.length? pend.map((x,i)=>fila(x,i,true)).join('') : '<div class="vacio">Nadie ha mandado TikToks todavía.</div>';
+  $('vistos').innerHTML = otros.length? otros.map(x=>fila(x,0,false)).join('') : '<div class="vacio">—</div>';
+  const gente=new Set(c.map(x=>x.uid)).size;
+  $('resumen').textContent = `${c.length} en total · ${pend.length} por ver · ${gente} personas han mandado`;
+}
+function ver(id){
+  const x=leerCola().find(y=>y.id===id); if(!x) return;
+  actual=x;
+  const n=idNumerico(x);
+  if(n){ $('prev').src='https://www.tiktok.com/embed/v2/'+n; }
+  else { $('prev').removeAttribute('src'); window.open(x.url,'_blank','noopener'); }
+  localStorage.setItem('tt_actual', JSON.stringify({id:x.id,por:x.por,src:x.src,url:x.url,ts:Date.now()}));
+}
+function abrirActual(){ if(actual) window.open(actual.url,'_blank','noopener'); }
+function marcar(id,estado){
+  const c=leerCola(); const x=c.find(y=>y.id===id); if(!x) return;
+  x.estado=estado; x.ultimoTs=Date.now(); guardarCola(c);
+}
+function limpiarVistos(){ guardarCola(leerCola().filter(x=>x.estado==='pendiente')); }
+function limpiarTodo(){ if(confirm('¿Vaciar toda la lista de TikToks?')){ guardarCola([]); localStorage.removeItem('tt_actual'); } }
+pintarCfg(); pintar();
+setInterval(()=>{ cfg=leerCfg(); pintarCfg(); pintar(); }, 1500);
+</script></body></html>

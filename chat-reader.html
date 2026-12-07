@@ -145,6 +145,74 @@ function pushAlerta(a){
   }catch(e){}
 }
 
+// ══ TikToks de la gente → cola para reaccionar ══════════════════════════
+// La gente pega el link en el chat (YouTube, Twitch, Kick o TikTok) y entra a la cola.
+// Acepta: link completo, sin https, con espacios en vez de puntos, o sólo el código.
+// Si dos personas mandan el mismo, suma voto en vez de duplicarse.
+const TT_COLA_MAX = 120;
+function _ttConfig(){
+  const d = { activo:true, esperaSegs:90, maxPorPersona:3, soloClave:'' };
+  try{ return Object.assign(d, JSON.parse(localStorage.getItem('tt_config')||'{}')); }catch(e){ return d; }
+}
+function detectarTikTok(texto){
+  let t = String(texto||'');
+  if(!t) return null;
+  // "vm tiktok com ZMabc" → "vm.tiktok.com/ZMabc"  (por si el chat les borra los puntos)
+  t = t.replace(/\b(vm|vt|www)\s+tiktok\s+com\s+/gi, '$1.tiktok.com/')
+       .replace(/\btiktok\s+com\s*\/?\s*/gi, 'tiktok.com/');
+  // 1) link con usuario y número de video
+  let m = t.match(/tiktok\.com\/@([\w.\-]{1,30})\/(?:video|photo)\/(\d{8,25})/i);
+  if(m) return { id:m[2], url:'https://www.tiktok.com/@'+m[1]+'/video/'+m[2], autor:'@'+m[1] };
+  // 2) link corto vm./vt./tiktok.com/t/
+  m = t.match(/(?:vm|vt)\.tiktok\.com\/([A-Za-z0-9]{5,20})/i) || t.match(/tiktok\.com\/t\/([A-Za-z0-9]{5,20})/i);
+  if(m) return { id:m[1], url:'https://vm.tiktok.com/'+m[1]+'/', autor:'' };
+  // 3) sólo el número del video (19 dígitos), con o sin "tt"
+  m = t.match(/(?:^|\s)(?:!?tt\s*)?(\d{18,20})(?:\s|$)/i);
+  if(m) return { id:m[1], url:'https://www.tiktok.com/@i/video/'+m[1], autor:'' };
+  // 4) "!tt CODIGO" suelto
+  m = t.match(/(?:^|\s)!?tt\s+([A-Za-z0-9]{5,20})(?:\s|$)/i);
+  if(m) return { id:m[1], url:'https://vm.tiktok.com/'+m[1]+'/', autor:'' };
+  return null;
+}
+function pushTikTok(msg){
+  try{
+    const cfg = _ttConfig();
+    if(!cfg.activo) return;
+    const tt = detectarTikTok(msg.text);
+    if(!tt) return;
+    // palabra obligatoria (si se configuró, el mensaje debe traerla)
+    if(cfg.soloClave){
+      const n = String(msg.text||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
+      if(!n.includes(String(cfg.soloClave).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,''))) return;
+    }
+    let cola=[]; try{ cola=JSON.parse(localStorage.getItem('tt_cola')||'[]'); if(!Array.isArray(cola)) cola=[]; }catch(e){ cola=[]; }
+    const uid = String(msg.userId||msg.username||'?');
+    const ahora = Date.now();
+    // ¿ya está? → voto
+    const ya = cola.find(x=>x.id===tt.id);
+    if(ya){
+      if(ya.votantes.indexOf(uid)<0){ ya.votantes.push(uid); ya.votos=ya.votantes.length; ya.ultimoTs=ahora; }
+      localStorage.setItem('tt_cola', JSON.stringify(cola));
+      return;
+    }
+    // límites por persona: espera entre envíos y máximo pendientes
+    const mios = cola.filter(x=>x.uid===uid);
+    if(mios.length){
+      const ultimo = Math.max(...mios.map(x=>x.ts));
+      if(ahora-ultimo < (Number(cfg.esperaSegs)||90)*1000) return;
+      if(mios.filter(x=>x.estado==='pendiente').length >= (Number(cfg.maxPorPersona)||3)) return;
+    }
+    cola.push({ id:tt.id, url:tt.url, autor:tt.autor, por:String(msg.username||'?').slice(0,40), uid,
+                src:msg.src||'', ts:ahora, ultimoTs:ahora, votos:1, votantes:[uid], estado:'pendiente' });
+    while(cola.length>TT_COLA_MAX){
+      const i = cola.findIndex(x=>x.estado!=='pendiente');
+      cola.splice(i>=0?i:0,1);
+    }
+    localStorage.setItem('tt_cola', JSON.stringify(cola));
+    localStorage.setItem('tt_last', String(ahora));
+  }catch(e){}
+}
+
 // ══ pushMessage — mensajes individuales (Kick / Twitch) ══
 function pushMessage(userId, username, text, src, isMember) {
   if(!text) return;
@@ -156,6 +224,9 @@ function pushMessage(userId, username, text, src, isMember) {
 function batchPushMessages(msgs) {
   if(!msgs.length) return;
   const now = Date.now();
+
+  // TikToks que manda la gente por el chat
+  for(const m of msgs){ pushTikTok(m); }
 
   // Último mensaje para rep-control
   const last = msgs[msgs.length - 1];

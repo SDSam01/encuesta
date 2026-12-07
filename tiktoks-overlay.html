@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="UTF-8"><title>TikToks del chat — overlay</title>
+<style>
+html,body{margin:0;padding:0;background:transparent;overflow:hidden;width:1920px;height:1080px;font-family:'Segoe UI',system-ui,sans-serif;}
+#caja{position:absolute;left:60px;bottom:120px;width:720px;}
+.card{position:relative;background:rgba(8,8,12,.86);border-radius:14px;padding:14px 18px 14px 20px;overflow:hidden;box-shadow:0 10px 40px rgba(0,0,0,.45);}
+.card::before{content:'';position:absolute;left:0;top:0;bottom:0;width:6px;background:#FFD000;}
+.titulo{font-size:12px;letter-spacing:3px;text-transform:uppercase;color:#FFD000;font-weight:800;}
+.como{font-size:26px;font-weight:900;color:#fff;margin-top:5px;line-height:1.2;}
+.como small{display:block;font-size:15px;color:rgba(255,255,255,.7);font-weight:600;margin-top:5px;}
+#quien{margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,.12);font-size:20px;color:#fff;display:none;}
+#quien b{color:#FFD000;}
+#quien .pl{display:inline-block;padding:1px 7px;border-radius:5px;font-size:11px;font-weight:800;letter-spacing:1px;text-transform:uppercase;margin-left:8px;vertical-align:middle;}
+.pl.yt{background:#ff2a2a33;color:#ff6b6b;} .pl.twitch{background:#9146ff33;color:#c4a6ff;}
+.pl.kick{background:#53fc1833;color:#8dff6a;} .pl.tiktok{background:#ffffff22;color:#ddd;}
+#cola{margin-top:9px;font-size:16px;color:rgba(255,255,255,.72);}
+#cola b{color:#fff;}
+</style></head><body>
+<div id="caja"><div class="card">
+  <div class="titulo">Manda tu TikTok</div>
+  <div class="como">Pega el link en el chat<small>De TikTok: Compartir → Copiar enlace → pégalo aquí en el chat</small></div>
+  <div id="quien"></div>
+  <div id="cola"></div>
+</div></div>
+<script>
+// Lee lo que escribe chat-reader (tt_cola) y el panel (tt_actual). No hace peticiones.
+function esc(s){ return String(s==null?'':s).replace(/[&<>]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[m])); }
+function pintar(){
+  let c=[]; try{ c=JSON.parse(localStorage.getItem('tt_cola')||'[]')||[]; }catch(e){}
+  const pend=c.filter(x=>x.estado==='pendiente');
+  document.getElementById('cola').innerHTML = pend.length
+    ? `En la fila: <b>${pend.length}</b> ${pend.length===1?'TikTok':'TikToks'}`
+    : '';
+  let a=null; try{ a=JSON.parse(localStorage.getItem('tt_actual')||'null'); }catch(e){}
+  const q=document.getElementById('quien');
+  if(a && Date.now()-a.ts < 1000*60*12){
+    q.style.display='block';
+    q.innerHTML = `Viendo el de <b>${esc(a.por)}</b><span class="pl ${esc(a.src||'yt')}">${esc(a.src||'')}</span>`;
+  } else q.style.display='none';
+}
+pintar(); setInterval(pintar, 1200);
+</script></body></html>
