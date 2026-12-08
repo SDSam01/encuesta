@@ -30,6 +30,13 @@ a{color:#7fc4ff;text-decoration:none;font-size:11px;}
 .col{flex:1;min-width:0;}
 .vacio{color:#777;font-size:13px;padding:10px;}
 label.chk{font-size:12px;color:#aaa;display:flex;align-items:center;gap:6px;}
+select{padding:7px;border-radius:8px;border:1px solid #333;background:#1a1a22;color:#eee;font-size:13px;}
+.mini{width:44px;height:58px;border-radius:6px;object-fit:cover;background:#1a1a22;flex:none;}
+.mets{font-size:10px;color:#9aa;letter-spacing:.3px;margin-top:2px;}
+.mets b{color:#FFD000;font-weight:800;}
+.mets .sin{color:#666;}
+.pts{min-width:62px;text-align:center;font-weight:900;color:#7fc4ff;font-size:14px;}
+.pts small{display:block;font-size:9px;color:#777;font-weight:400;letter-spacing:1px;}
 </style></head><body>
 <h1>TikToks que manda el chat</h1>
 <div class="sub">La gente pega el link de TikTok en el chat (YouTube, Twitch, Kick o TikTok) y cae aquí. Si varios mandan el mismo, suma votos y sube en la lista. <b>Nada sale en pantalla hasta que tú lo abras.</b></div>
@@ -42,6 +49,18 @@ label.chk{font-size:12px;color:#aaa;display:flex;align-items:center;gap:6px;}
     <label class="chk">Palabra obligatoria <input id="clave" style="width:120px" placeholder="(ninguna)" onchange="setCfg('soloClave',this.value)"></label>
     <button class="sec" onclick="limpiarVistos()">Quitar los vistos</button>
     <button class="sec" onclick="limpiarTodo()">Vaciar todo</button>
+  </div>
+  <div class="row">
+    <label class="chk">Ordenar por
+      <select id="orden" onchange="setCfg('orden',this.value)">
+        <option value="mezcla">Mezcla (likes + vistas + votos)</option>
+        <option value="likes">Más likes</option>
+        <option value="vistas">Más vistas</option>
+        <option value="votos">Más votos del chat</option>
+        <option value="llegada">Orden de llegada</option>
+      </select>
+    </label>
+    <span style="font-size:11px;color:#777" id="estMet"></span>
   </div>
   <div style="font-size:12px;color:#888" id="resumen"></div>
 </div>
@@ -62,32 +81,111 @@ label.chk{font-size:12px;color:#aaa;display:flex;align-items:center;gap:6px;}
 </div>
 
 <script>
-const DEF={ activo:true, esperaSegs:90, maxPorPersona:3, soloClave:'' };
+const DEF={ activo:true, esperaSegs:90, maxPorPersona:3, soloClave:'', orden:'mezcla' };
 let cfg=leerCfg(), actual=null;
 function leerCfg(){ try{ return Object.assign({},DEF,JSON.parse(localStorage.getItem('tt_config')||'{}')); }catch(e){ return {...DEF}; } }
 function guardarCfg(){ localStorage.setItem('tt_config', JSON.stringify(cfg)); pintarCfg(); }
 function tog(){ cfg.activo=!cfg.activo; guardarCfg(); }
-function setCfg(k,v){ cfg[k]= (k==='soloClave')? String(v).trim() : Number(v); guardarCfg(); }
+function setCfg(k,v){ cfg[k]= (k==='soloClave'||k==='orden')? String(v).trim() : Number(v); guardarCfg(); }
 const $=id=>document.getElementById(id);
 function pintarCfg(){
   $('bAct').textContent = cfg.activo? '🟢 Recibiendo TikToks' : '🔴 Apagado';
   $('bAct').className = cfg.activo? 'ok':'no';
   $('espera').value=cfg.esperaSegs; $('maxp').value=cfg.maxPorPersona;
   if(document.activeElement!==$('clave')) $('clave').value=cfg.soloClave||'';
+  if(document.activeElement!==$('orden')) $('orden').value=cfg.orden||'mezcla';
 }
 function leerCola(){ try{ const c=JSON.parse(localStorage.getItem('tt_cola')||'[]'); return Array.isArray(c)?c:[]; }catch(e){ return []; } }
 function guardarCola(c){ localStorage.setItem('tt_cola', JSON.stringify(c)); pintar(); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m])); }
 function idNumerico(x){ return /^\d{15,}$/.test(x.id) ? x.id : null; }
 
+// ══ MÉTRICAS DE TIKTOK ══════════════════════════════════════════════
+// El bridge (localhost:3000/tt-info) lee la página del TikTok y devuelve
+// vistas, likes, autor y miniatura. Aquí se guardan en la misma cola
+// (x.met) para poder ordenar por interacción real, no sólo por votos.
+const BRIDGE='http://localhost:3000';
+let metOcupado=false, metUltima=0;
+
+function miles(n){
+  if(n==null) return '—';
+  if(n>=1e6) return (n/1e6).toFixed(n>=1e7?0:1).replace('.0','')+'M';
+  if(n>=1e3) return (n/1e3).toFixed(n>=1e4?0:1).replace('.0','')+'K';
+  return String(n);
+}
+// Puntos para el orden "mezcla": pesa la interacción real y el voto del chat
+function puntos(x){
+  const m=x.met||{};
+  const inter=(m.likes||0)+(m.comentarios||0)*3+(m.compartidos||0)*5+(m.guardados||0)*2;
+  return inter + (m.vistas||0)*0.05 + (x.votos||1)*400;
+}
+function valor(x,k){ const m=x.met||{}; return (k==='likes'?m.likes:m.vistas); }
+
+function ordenar(lista){
+  const o=cfg.orden||'mezcla';
+  if(o==='llegada') return lista.slice().sort((a,b)=> a.ts-b.ts );
+  if(o==='votos')   return lista.slice().sort((a,b)=> b.votos-a.votos || a.ts-b.ts );
+  if(o==='likes'||o==='vistas') return lista.slice().sort((a,b)=>{
+    const va=valor(a,o), vb=valor(b,o);
+    if(va==null && vb==null) return b.votos-a.votos || a.ts-b.ts;
+    if(va==null) return 1;        // sin dato todavía: al final
+    if(vb==null) return -1;
+    return vb-va || b.votos-a.votos;
+  });
+  return lista.slice().sort((a,b)=> puntos(b)-puntos(a) || a.ts-b.ts );
+}
+
+// Pide las métricas de uno en uno, sin atorar el bridge ni TikTok
+function pendientesSinMetricas(c){
+  return c.filter(x=> x.estado==='pendiente' && !x.met && (x.metIntentos||0)<3 );
+}
+async function buscarMetricas(){
+  if(metOcupado) return;
+  if(Date.now()-metUltima < 2500) return;
+  const c=leerCola();
+  const falta=pendientesSinMetricas(c);
+  $('estMet').textContent = falta.length? ('Leyendo datos de '+falta.length+' TikTok'+(falta.length>1?'s':'')+'…') : '';
+  if(!falta.length) return;
+  metOcupado=true; metUltima=Date.now();
+  const x=falta[0];
+  try{
+    const r=await fetch(BRIDGE+'/tt-info?u='+encodeURIComponent(x.url));
+    const d=await r.json();
+    const c2=leerCola(); const y=c2.find(z=>z.id===x.id);
+    if(y){
+      y.metIntentos=(y.metIntentos||0)+1;
+      if(d && !d.error && (d.vistas!=null || d.likes!=null || d.cover)){
+        y.met={ vistas:d.vistas, likes:d.likes, comentarios:d.comentarios,
+                compartidos:d.compartidos, guardados:d.guardados, ts:Date.now() };
+        if(d.cover)  y.cover=d.cover;
+        if(d.autor && !y.autor) y.autor='@'+d.autor;
+        if(d.texto)  y.texto=String(d.texto).slice(0,120);
+      }
+      guardarCola(c2);
+    }
+  }catch(e){
+    const c2=leerCola(); const y=c2.find(z=>z.id===x.id);
+    if(y){ y.metIntentos=(y.metIntentos||0)+1; guardarCola(c2); }
+  }
+  metOcupado=false;
+}
+
 function fila(x,i,pendiente){
   const n=idNumerico(x);
+  const m=x.met||{};
+  const hayMet = (m.vistas!=null || m.likes!=null);
+  const mets = hayMet
+    ? `<div class="mets">▶ <b>${miles(m.vistas)}</b> vistas · ♥ <b>${miles(m.likes)}</b> · 💬 ${miles(m.comentarios)} · ↗ ${miles(m.compartidos)}</div>`
+    : `<div class="mets sin">${(x.metIntentos||0)>=3?'sin datos de TikTok':'leyendo datos…'}</div>`;
+  const img = x.cover? `<img class="mini" src="${esc(x.cover)}" referrerpolicy="no-referrer" onerror="this.style.visibility='hidden'">` : `<div class="mini"></div>`;
   return `<div class="it ${pendiente&&i===0?'top':''} ${pendiente?'':'visto'}">
     <div class="num">${pendiente?i+1:''}</div>
+    ${img}
     <div class="votos">${x.votos}<small>VOTOS</small></div>
     <div class="quien">
       <b>${esc(x.por)}</b> <span class="pl ${esc(x.src||'yt')}">${esc(x.src||'')}</span>
       <div>${esc(x.autor||x.url)}</div>
+      ${mets}
     </div>
     <button onclick="ver('${esc(x.id)}')">${n?'👁 Ver':'↗ Abrir'}</button>
     ${pendiente?`<button class="ok" onclick="marcar('${esc(x.id)}','visto')">✓ Ya reaccioné</button>
@@ -97,7 +195,7 @@ function fila(x,i,pendiente){
 }
 function pintar(){
   const c=leerCola();
-  const pend=c.filter(x=>x.estado==='pendiente').sort((a,b)=> b.votos-a.votos || a.ts-b.ts );
+  const pend=ordenar(c.filter(x=>x.estado==='pendiente'));
   const otros=c.filter(x=>x.estado!=='pendiente').sort((a,b)=> b.ultimoTs-a.ultimoTs ).slice(0,25);
   $('qn').textContent='('+pend.length+')';
   $('cola').innerHTML = pend.length? pend.map((x,i)=>fila(x,i,true)).join('') : '<div class="vacio">Nadie ha mandado TikToks todavía.</div>';
@@ -122,4 +220,6 @@ function limpiarVistos(){ guardarCola(leerCola().filter(x=>x.estado==='pendiente
 function limpiarTodo(){ if(confirm('¿Vaciar toda la lista de TikToks?')){ guardarCola([]); localStorage.removeItem('tt_actual'); } }
 pintarCfg(); pintar();
 setInterval(()=>{ cfg=leerCfg(); pintarCfg(); pintar(); }, 1500);
+setInterval(buscarMetricas, 2500);
+buscarMetricas();
 </script></body></html>
