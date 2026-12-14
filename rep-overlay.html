@@ -250,7 +250,8 @@ body{background:transparent;overflow:hidden;width:1920px;height:1080px;font-fami
 #jpSpotlight{display:none;}
 
 #repHud{
-  position:fixed;top:55px;left:1120px;
+  position:fixed;top:var(--hudY,55px);left:var(--hudX,1120px);
+  transform:scale(var(--esc,1));transform-origin:top left;
   display:flex;align-items:center;gap:10px;
   background:rgba(0,0,0,0.75);
   border-radius:50px;padding:8px 18px 8px 12px;
@@ -268,9 +269,10 @@ body{background:transparent;overflow:hidden;width:1920px;height:1080px;font-fami
 .hud-name.sub{color:#FFD700;text-shadow:0 0 15px rgba(255,215,0,.8),0 0 30px rgba(255,150,0,.4);}
 
 #ttsMsg{
-  position:fixed;top:840px;left:940px;
+  position:fixed;top:var(--msgY,840px);left:var(--msgX,940px);
+  transform:scale(var(--esc,1));transform-origin:top left;
   background:rgba(0,0,0,0.78);border:1px solid rgba(255,208,0,.25);
-  border-radius:12px;padding:12px 20px;width:480px;
+  border-radius:12px;padding:12px 20px;width:var(--msgW,480px);
   z-index:30;opacity:0;transition:opacity .3s;pointer-events:none;
 }
 #ttsMsg.sub-rep{border-color:rgba(255,215,0,.5);box-shadow:0 0 12px rgba(255,215,0,.2);}
@@ -993,6 +995,31 @@ function stopNormalParticles(){
   if(c){const ctx=c.getContext('2d');ctx.clearRect(0,0,c.width,c.height);}
   normalParticles=[];
 }
+
+// ══ ESCENA — dónde van el HUD y el mensaje del rep ═════════════════
+// Dos escenas: 'tiktok' (la de siempre: cámara a la derecha, TikTok a la
+// izquierda) y 'larga' (reacción a video largo: video a pantalla completa,
+// su cámara chica en la zona izquierda). Lo elige el panel en 'rep_layout'.
+// Si no hay nada guardado, queda EXACTAMENTE como estaba antes.
+const ESCENAS = {
+  tiktok: { hudX:1120, hudY:55,  msgX:940, msgY:840, msgW:480, esc:1 },
+  larga:  { hudX:40,   hudY:620, msgX:40,  msgY:690, msgW:420, esc:.85 }
+};
+function aplicarEscena(){
+  let c = null;
+  try{ c = JSON.parse(localStorage.getItem('rep_layout')||'null'); }catch(e){}
+  const base = ESCENAS[(c && c.modo) || 'tiktok'] || ESCENAS.tiktok;
+  const v = Object.assign({}, base, c || {});
+  const r = document.documentElement.style;
+  r.setProperty('--hudX', (v.hudX|0)+'px');
+  r.setProperty('--hudY', (v.hudY|0)+'px');
+  r.setProperty('--msgX', (v.msgX|0)+'px');
+  r.setProperty('--msgY', (v.msgY|0)+'px');
+  r.setProperty('--msgW', (v.msgW|0)+'px');
+  r.setProperty('--esc',  String(v.esc || 1));
+}
+aplicarEscena();
+setInterval(aplicarEscena, 1000);
 
 // ══ POLLING — rep_state ══
 setInterval(()=>{

@@ -44,6 +44,7 @@ h1{font-size:15px;font-weight:700;margin-bottom:3px;}
 .btn-main{width:100%;padding:14px;border-radius:12px;font-size:15px;font-weight:700;cursor:pointer;border:1px solid;transition:.15s;font-family:'Inter',sans-serif;margin-bottom:6px;}
 .btn-cap{padding:3px 9px;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;font-family:'Inter',sans-serif;transition:.12s;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.1);color:rgba(255,255,255,.35);}
 .btn-cap:hover{opacity:.75;}
+input.aj{width:100%;padding:3px 6px;border-radius:5px;font-size:11px;font-family:'Inter',sans-serif;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.12);color:#FFD000;}
 .btn-cap.on{background:rgba(255,208,0,.15);border-color:rgba(255,208,0,.5);color:#FFD000;}
 .btn-buscar{background:rgba(255,208,0,.15);border-color:rgba(255,208,0,.4);color:#FFD000;}
 .btn-buscar:hover{background:rgba(255,208,0,.28);}
@@ -145,6 +146,26 @@ h1{font-size:15px;font-weight:700;margin-bottom:3px;}
   <button class="btn-cap" id="cap30" onclick="setCaptura(30)">30s</button>
   <button class="btn-cap" id="cap45" onclick="setCaptura(45)">45s</button>
   <button class="btn-cap" id="btnRepetir" onclick="toggleRepetir()" title="Si está en SÍ, los que ya salieron pueden volver a salir" style="margin-left:auto">🔁 Repetir: SÍ</button>
+</div>
+
+<!-- ══ Escena: dónde se pintan el HUD y el mensaje del rep ══ -->
+<div style="display:flex;align-items:center;gap:6px;margin:6px 0 4px;font-size:11px;color:rgba(255,255,255,.45);">
+  <span>🎬 Escena:</span>
+  <button class="btn-cap" id="escTiktok" onclick="setEscena('tiktok')">Reacción TikTok</button>
+  <button class="btn-cap" id="escLarga"  onclick="setEscena('larga')">Reacción larga</button>
+  <button class="btn-cap" onclick="toggleAjuste()" title="Mover el HUD y el mensaje" style="margin-left:auto">⚙️ Ajustar</button>
+</div>
+<div id="ajusteEscena" style="display:none;margin:0 0 8px;padding:8px;border-radius:8px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.08);">
+  <div style="font-size:10px;color:rgba(255,255,255,.35);margin-bottom:6px;">Mueve con los números y mira el overlay en OBS. Se aplica solo, en 1 segundo.</div>
+  <div style="display:grid;grid-template-columns:auto 1fr auto 1fr;gap:5px 8px;align-items:center;font-size:11px;color:rgba(255,255,255,.45);">
+    <span>Corona X</span><input type="number" id="ajHudX" class="aj" step="10">
+    <span>Corona Y</span><input type="number" id="ajHudY" class="aj" step="10">
+    <span>Mensaje X</span><input type="number" id="ajMsgX" class="aj" step="10">
+    <span>Mensaje Y</span><input type="number" id="ajMsgY" class="aj" step="10">
+    <span>Ancho</span><input type="number" id="ajMsgW" class="aj" step="10">
+    <span>Tamaño</span><input type="number" id="ajEsc" class="aj" step="5" title="Porcentaje">
+  </div>
+  <button class="btn-cap" onclick="resetEscena()" style="margin-top:7px;">↩ Volver a los valores de esta escena</button>
 </div>
 
 <!-- ══ Control de Música 1vs1 — justo debajo del rep seleccionado ══ -->
@@ -315,6 +336,57 @@ function setSubs(val, btn){
   btn.style.borderColor='rgba(255,185,0,.35)';
   btn.style.color='#FFD000';
 }
+
+// ══ ESCENA — dónde van el HUD y el mensaje del rep en el overlay ═══
+// 'tiktok' = la de siempre. 'larga' = reacción a video largo (video a
+// pantalla completa, su cámara chica en la zona izquierda).
+const ESCENAS_REP = {
+  tiktok: { hudX:1120, hudY:55,  msgX:940, msgY:840, msgW:480, esc:1 },
+  larga:  { hudX:40,   hudY:620, msgX:40,  msgY:690, msgW:420, esc:.85 }
+};
+function leerEscena(){
+  let c=null;
+  try{ c=JSON.parse(localStorage.getItem('rep_layout')||'null'); }catch(e){}
+  const modo=(c && c.modo) || 'tiktok';
+  return Object.assign({modo}, ESCENAS_REP[modo]||ESCENAS_REP.tiktok, c||{});
+}
+function guardarEscena(v){
+  v.ts = Date.now();
+  localStorage.setItem('rep_layout', JSON.stringify(v));
+  pintarEscena();
+}
+function setEscena(modo){
+  guardarEscena(Object.assign({modo}, ESCENAS_REP[modo]||ESCENAS_REP.tiktok));
+}
+function resetEscena(){ setEscena(leerEscena().modo); }
+function toggleAjuste(){
+  const d=document.getElementById('ajusteEscena');
+  d.style.display = (d.style.display==='none') ? 'block' : 'none';
+}
+function pintarEscena(){
+  const v=leerEscena();
+  const t=document.getElementById('escTiktok'), l=document.getElementById('escLarga');
+  if(t) t.className = 'btn-cap' + (v.modo==='tiktok' ? ' on' : '');
+  if(l) l.className = 'btn-cap' + (v.modo==='larga'  ? ' on' : '');
+  const campos={ajHudX:v.hudX,ajHudY:v.hudY,ajMsgX:v.msgX,ajMsgY:v.msgY,ajMsgW:v.msgW,ajEsc:Math.round((v.esc||1)*100)};
+  for(const id in campos){
+    const el=document.getElementById(id);
+    if(el && document.activeElement!==el) el.value = campos[id];
+  }
+}
+function ajusteCambio(){
+  const n=(id,def)=>{ const el=document.getElementById(id); const x=parseInt(el&&el.value,10); return isNaN(x)?def:x; };
+  const v=leerEscena();
+  v.hudX=n('ajHudX',v.hudX); v.hudY=n('ajHudY',v.hudY);
+  v.msgX=n('ajMsgX',v.msgX); v.msgY=n('ajMsgY',v.msgY);
+  v.msgW=n('ajMsgW',v.msgW); v.esc = n('ajEsc',Math.round((v.esc||1)*100))/100;
+  guardarEscena(v);
+}
+['ajHudX','ajHudY','ajMsgX','ajMsgY','ajMsgW','ajEsc'].forEach(id=>{
+  const el=document.getElementById(id);
+  if(el) el.addEventListener('input', ajusteCambio);
+});
+pintarEscena();
 
 let capturando = false;
 
