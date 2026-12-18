@@ -172,6 +172,15 @@ function detectarTikTok(texto){
   // 4) "!tt CODIGO" suelto
   m = t.match(/(?:^|\s)!?tt\s+([A-Za-z0-9]{5,20})(?:\s|$)/i);
   if(m) return { id:m[1], url:'https://vm.tiktok.com/'+m[1]+'/', autor:'' };
+  // 5) El codigo corto solo, sin nada mas. Para YOUTUBE, que bloquea TODAS
+  //    las URLs del chat en vivo y no hay ajuste que lo cambie: el que
+  //    comparte desde TikTok copia "vm.tiktok.com/ZMxxxxxx/" y le basta con
+  //    mandar el "ZMxxxxxx". Los codigos de TikTok empiezan por Z, asi que
+  //    se piden 7+ caracteres con al menos un digito y nada mas en el mensaje.
+  const solo = t.trim();
+  if(/^[Zz][A-Za-z0-9]{6,19}$/.test(solo) && /\d/.test(solo)){
+    return { id:solo, url:'https://vm.tiktok.com/'+solo+'/', autor:'' };
+  }
   return null;
 }
 function pushTikTok(msg){
