@@ -102,7 +102,10 @@
 const TTS_BRIDGE = 'http://localhost:3000/tts';
 const DEF_CONFIG = { activo:true, mute:false, leerMensaje:true, umbralMXN:100, vozId:'', vol:0.9,
   durNormal:6000, durFuerte:4500, tasas:{ MXN:1, USD:18, EUR:20, ARS:0.018, COP:0.0045, PEN:4.9, CLP:0.019, BRL:3.3, GBP:23, CAD:13 },
-  usdPor100Bits:1, usdPor100Kicks:1, usdPorSub:5 };
+  usdPor100Bits:1, usdPor100Kicks:1, usdPorSub:5,
+  // Voz chillona de Chichicuilote: 1 = normal, 1.35 = chillón de caricatura.
+  // Sube el tono junto con la velocidad (efecto ardilla), que es justo el chiste.
+  vozRate:1 };
 let cfg = leerConfig();
 function leerConfig(){
   try{ const c = JSON.parse(localStorage.getItem('alert_config')||'{}'); return Object.assign({}, DEF_CONFIG, c, { tasas: Object.assign({}, DEF_CONFIG.tasas, c.tasas||{}) }); }
@@ -181,6 +184,12 @@ function hablar(texto){
     pararVoz();
     const url = TTS_BRIDGE + '?t=' + encodeURIComponent(texto) + (cfg.vozId ? '&v=' + encodeURIComponent(cfg.vozId) : '');
     const a = new Audio(url); a.volume = Math.max(0, Math.min(1, Number(cfg.vol)||0.9)); ttsAudio = a;
+    // voz chillona: preservesPitch en false hace que el tono suba con la velocidad
+    const rate = Math.max(0.6, Math.min(2, Number(cfg.vozRate) || 1));
+    if(rate !== 1){
+      try{ a.preservesPitch = false; a.webkitPreservesPitch = false; a.mozPreservesPitch = false; }catch(e){}
+      a.playbackRate = rate;
+    }
     let done=false; const fin=(ok)=>{ if(done) return; done=true; if(ttsAudio===a) ttsAudio=null; res(ok); };
     a.onended = ()=>fin(true); a.onerror = ()=>fin(false);
     a.play().catch(()=>fin(false));
