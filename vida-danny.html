@@ -159,29 +159,52 @@ const AC=new (window.AudioContext||window.webkitAudioContext)();
 
 function playHit(){
   AC.resume();const t=AC.currentTime;
-  const osc1=AC.createOscillator(),gain1=AC.createGain();
-  osc1.connect(gain1);gain1.connect(AC.destination);osc1.type='sine';
-  osc1.frequency.setValueAtTime(120,t);osc1.frequency.exponentialRampToValueAtTime(40,t+.3);
-  gain1.gain.setValueAtTime(.8,t);gain1.gain.exponentialRampToValueAtTime(.001,t+.35);
-  osc1.start(t);osc1.stop(t+.35);
-  const osc2=AC.createOscillator(),gain2=AC.createGain();
-  osc2.connect(gain2);gain2.connect(AC.destination);osc2.type='sawtooth';
-  osc2.frequency.setValueAtTime(800,t);osc2.frequency.exponentialRampToValueAtTime(100,t+.08);
-  gain2.gain.setValueAtTime(.5,t);gain2.gain.exponentialRampToValueAtTime(.001,t+.1);
-  osc2.start(t);osc2.stop(t+.1);
-  const bufferSize=AC.sampleRate*.15,buffer=AC.createBuffer(1,bufferSize,AC.sampleRate);
-  const data=buffer.getChannelData(0);
-  for(let i=0;i<bufferSize;i++)data[i]=Math.random()*2-1;
-  const noise=AC.createBufferSource(),noiseGain=AC.createGain(),noiseFilter=AC.createBiquadFilter();
-  noiseFilter.type='bandpass';noiseFilter.frequency.value=1200;noiseFilter.Q.value=.5;
-  noise.buffer=buffer;noise.connect(noiseFilter);noiseFilter.connect(noiseGain);noiseGain.connect(AC.destination);
-  noiseGain.gain.setValueAtTime(.4,t);noiseGain.gain.exponentialRampToValueAtTime(.001,t+.15);
-  noise.start(t);noise.stop(t+.15);
-  const osc3=AC.createOscillator(),gain3=AC.createGain();
-  osc3.connect(gain3);gain3.connect(AC.destination);osc3.type='sine';
-  osc3.frequency.setValueAtTime(60,t+.05);osc3.frequency.exponentialRampToValueAtTime(30,t+.4);
-  gain3.gain.setValueAtTime(.3,t+.05);gain3.gain.exponentialRampToValueAtTime(.001,t+.4);
-  osc3.start(t+.05);osc3.stop(t+.4);
+  // Todo pasa por un bus con compresor: el sonido viejo sumaba 2.0 de
+  // ganancia y saturaba, por eso se oia roto. Aqui ya no satura nunca.
+  const bus=AC.createGain();bus.gain.value=2.4;
+  const comp=AC.createDynamicsCompressor();
+  comp.threshold.value=-10;comp.ratio.value=8;comp.attack.value=.002;comp.release.value=.18;
+  bus.connect(comp);comp.connect(AC.destination);
+
+  // 1) el golpe seco
+  const nb=AC.createBuffer(1,AC.sampleRate*.09,AC.sampleRate),nd=nb.getChannelData(0);
+  for(let i=0;i<nd.length;i++)nd[i]=(Math.random()*2-1)*Math.pow(1-i/nd.length,3.2);
+  const ns=AC.createBufferSource();ns.buffer=nb;
+  const nf=AC.createBiquadFilter();nf.type='lowpass';
+  nf.frequency.setValueAtTime(5200,t);nf.frequency.exponentialRampToValueAtTime(420,t+.09);
+  const ng=AC.createGain();ng.gain.setValueAtTime(.55,t);ng.gain.exponentialRampToValueAtTime(.001,t+.1);
+  ns.connect(nf);nf.connect(ng);ng.connect(bus);ns.start(t);
+
+  // 2) el peso del impacto
+  const sub=AC.createOscillator(),sg=AC.createGain();sub.type='sine';
+  sub.frequency.setValueAtTime(95,t);sub.frequency.exponentialRampToValueAtTime(34,t+.28);
+  sg.gain.setValueAtTime(.0001,t);sg.gain.exponentialRampToValueAtTime(.75,t+.012);
+  sg.gain.exponentialRampToValueAtTime(.001,t+.32);
+  sub.connect(sg);sg.connect(bus);sub.start(t);sub.stop(t+.33);
+
+  // 3) dos crujidos: el corazon rajandose
+  [[.045,2600,.30],[.085,1900,.22]].forEach(([d,fq,vol])=>{
+    const cb=AC.createBuffer(1,AC.sampleRate*.03,AC.sampleRate),cd=cb.getChannelData(0);
+    for(let j=0;j<cd.length;j++)cd[j]=(Math.random()*2-1)*Math.pow(1-j/cd.length,6);
+    const cs=AC.createBufferSource();cs.buffer=cb;
+    const cf=AC.createBiquadFilter();cf.type='bandpass';cf.frequency.value=fq;cf.Q.value=4;
+    const cg=AC.createGain();cg.gain.value=vol;
+    cs.connect(cf);cf.connect(cg);cg.connect(bus);cs.start(t+d);
+  });
+
+  // 4) la vida que se va: cae de agudo a grave y tiembla. Esto es lo que
+  //    hace que se entienda como "perdio una vida" y no como un golpe.
+  const w=AC.createOscillator(),wg=AC.createGain();w.type='triangle';
+  w.frequency.setValueAtTime(520,t+.09);
+  w.frequency.exponentialRampToValueAtTime(190,t+.34);
+  w.frequency.exponentialRampToValueAtTime(96,t+.62);
+  wg.gain.setValueAtTime(.0001,t+.09);
+  wg.gain.exponentialRampToValueAtTime(.34,t+.13);
+  wg.gain.exponentialRampToValueAtTime(.001,t+.66);
+  const lfo=AC.createOscillator(),lg=AC.createGain();
+  lfo.frequency.value=11;lg.gain.value=13;lfo.connect(lg);lg.connect(w.frequency);
+  w.connect(wg);wg.connect(bus);
+  lfo.start(t+.09);lfo.stop(t+.66);w.start(t+.09);w.stop(t+.66);
 }
 
 function playHeal(){
